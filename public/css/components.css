@@ -135,3 +135,11 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 2.5rem
   .navbar__actions { margin-left: auto; }
   .navbar__nav { order: 3; flex: 1 1 100%; margin-right: 0; }
 }
+
+/* Under 480 px (Nico, Wren review): the header keeps the brand, Sign in/Install and the short admin links (Review, Agents,
+   admins only). How it works and Resources stay in the footer. */
+@media (max-width: 30rem) {
+  .navbar__nav a:not([data-admin]) { display: none; }
+  .navbar__nav { gap: var(--space-1) var(--space-3); }
+  .navbar__nav:not(:has(a[data-admin]:not([hidden]))) { display: none; }   /* no admin links: no empty second row */
+}

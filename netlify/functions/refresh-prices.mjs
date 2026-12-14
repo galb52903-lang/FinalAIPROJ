@@ -33,11 +33,17 @@ export function makeRefreshPrices({
     if (latest.error) return pgError(latest.error);
     if (latest.data?.fetched_at) {
       const last = new Date(latest.data.fetched_at).getTime();
-      if (now().getTime() - last < COOLDOWN_MS) {
-        return error(
+      const remainingMs = last + COOLDOWN_MS - now().getTime();
+      if (remainingMs > 0) {
+        const retryAfterS = Math.ceil(remainingMs / 1000);
+        return json(
           429,
-          'rate_limited',
-          `Prices were refreshed at ${new Date(last).toISOString()}. You can refresh again 12 hours after that.`,
+          {
+            error: 'cooldown',
+            message: `Prices were refreshed at ${new Date(last).toISOString()}. You can refresh again 12 hours after that.`,
+            retry_after_s: retryAfterS,
+          },
+          { 'retry-after': String(retryAfterS) },
         );
       }
     }

@@ -26,7 +26,7 @@ const CORE = [
 // Cached when present, skipped when not (a missing file must not block an update).
 const OPTIONAL = [
   '/config.js',
-  '/css/tokens.css', '/css/base.css', '/css/components.css', '/css/glass.css', '/css/shell.css',
+  '/css/tokens.css', '/css/base.css', '/css/components.css', '/css/glass.css',
   '/css/pages/marketplace.css', '/css/pages/auth.css', '/css/pages/review.css', '/css/pages/agents.css',
   '/vendor/supabase-js.mjs',
   '/js/app.js', '/js/router.js', '/js/routes.js', '/js/supabase.js', '/js/auth.js', '/js/api.js',

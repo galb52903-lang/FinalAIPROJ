@@ -89,8 +89,10 @@ test('a refresh within 12 hours of the last one is 429 and does not call BLS', a
   const r = await handler(post());
   assert.equal(r.status, 429);
   const body = await r.json();
-  assert.equal(body.error, 'rate_limited');
+  assert.equal(body.error, 'cooldown');
   assert.match(body.message, /12 hours/);
+  assert.equal(body.retry_after_s, 11 * 60 * 60);
+  assert.equal(r.headers.get('retry-after'), String(11 * 60 * 60));
   assert.equal(sb.calls.some((c) => c.op === 'rpc'), false);
 });
 

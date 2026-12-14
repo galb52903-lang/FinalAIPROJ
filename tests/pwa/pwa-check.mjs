@@ -38,7 +38,7 @@ try {
 
   await step('router: link clicks use the history API (no reload) and mark the current page', async () => {
     await page.evaluate(() => { window.__marker = 'same-document'; });
-    await page.locator('header nav').getByRole('link', { name: 'Resources' }).click();
+    await page.locator('footer').getByRole('link', { name: 'Resources' }).click();
     await page.waitForURL('**/resources');
     assert.equal(await page.evaluate(() => window.__marker), 'same-document');
     await page.waitForFunction(() => document.querySelector('header a[href="/resources"]').getAttribute('aria-current') === 'page');
