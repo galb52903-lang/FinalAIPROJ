@@ -18,5 +18,6 @@ Decisions 1 to 9 were made after the step 5 research; 10 to 13 after the step 10
 | 12 | Agent Console limits; AI output schema change | [0012-agent-console-limits-and-ai-schema.md](0012-agent-console-limits-and-ai-schema.md) |
 | 13 | Before a commercial launch: BLS key and Open-Meteo plan | [0013-before-commercial-launch.md](0013-before-commercial-launch.md) |
 | 14 | Login design: PKCE, token-hash email links, profiles by trigger, one business per user, custom SMTP | [0014-auth-design.md](0014-auth-design.md) |
+| 15 | Build-time browser config and generated security headers (proposed) | [0015-build-time-config-and-headers.md](0015-build-time-config-and-headers.md) |
 
 New decisions get the next number. Superseded ones stay, with their status changed to "superseded by NNNN".

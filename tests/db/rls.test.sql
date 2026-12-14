@@ -459,4 +459,139 @@ set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000
 do $$ begin perform t.eq(t.n($q$ select * from public.audit_log where action = 'approve' $q$) >= 12, true, '13r super admin reads the audit log'); end $$;
 reset role;
 
+-- ===== 14. New-account listing limit (migration 7) and delete_my_account() (migration 6) =====
+set role supabase_auth_admin;
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-000000000d01', 'limit@new.test'),
+  ('00000000-0000-0000-0000-000000000d02', 'old@acct.test'),
+  ('00000000-0000-0000-0000-000000000d03', 'gone@bye.test'),
+  ('00000000-0000-0000-0000-000000000d04', 'member@beta.test');
+reset role;
+
+-- 14a-f: five listings a day for a new account, then the clear error code.
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000d01';
+select public.create_business('Limit Co', 'Miami', '33101');
+do $$ begin
+  for i in 1..5 loop
+    insert into public.listings (business_id, category, title, quantity, unit) values (t.bid('Limit Co'), 'wood', 'Limit draft ' || i, 1, 'pieces');
+  end loop;
+  perform t.eq(t.n($q$ select * from public.listings where title like 'Limit draft %' $q$), 5::bigint, '14a five listings allowed');
+end $$;
+select t.fails($q$ insert into public.listings (business_id, category, title, quantity, unit) values (t.bid('Limit Co'), 'wood', 'Limit draft 6', 1, 'pieces') $q$, '54000', '14b sixth listing in a day is refused (54000)');
+do $$ begin
+  begin
+    insert into public.listings (business_id, category, title, quantity, unit) values (t.bid('Limit Co'), 'wood', 'Limit draft 6', 1, 'pieces');
+  exception when sqlstate '54000' then
+    perform t.eq(left(sqlerrm, 25), 'listing_limit_new_account', '14c error message code the UI maps');
+  end;
+end $$;
+reset role;
+-- Another business is not affected by Limit Co's count (Coastal Reuse still creates freely).
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+insert into public.listings (business_id, category, title, quantity, unit) values (t.bid('Coastal Reuse'), 'wood', 'Coastal draft', 1, 'pieces');
+reset role;
+-- Listings older than a day no longer count.
+update public.listings set created_at = now() - interval '2 days' where title like 'Limit draft %';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000d01';
+insert into public.listings (business_id, category, title, quantity, unit) values (t.bid('Limit Co'), 'wood', 'Limit draft 7', 1, 'pieces');
+reset role;
+do $$ begin perform t.eq((select count(*) from public.listings where title = 'Limit draft 7'), 1::bigint, '14d rolling 24 hours'); end $$;
+-- A verified business is exempt.
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+select public.set_business_verification(t.bid('Limit Co'), 'verified');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000d01';
+do $$ begin
+  for i in 8..14 loop
+    insert into public.listings (business_id, category, title, quantity, unit) values (t.bid('Limit Co'), 'wood', 'Limit draft ' || i, 1, 'pieces');
+  end loop;
+end $$;
+reset role;
+do $$ begin perform t.eq((select count(*) from public.listings where title like 'Limit draft %'), 13::bigint, '14e verified business is exempt'); end $$;
+-- An account older than 7 days is exempt.
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000d02';
+select public.create_business('Old Hand Co', 'Miami', '33101');
+reset role;
+update public.profiles set created_at = now() - interval '8 days' where id = '00000000-0000-0000-0000-000000000d02';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000d02';
+do $$ begin
+  for i in 1..7 loop
+    insert into public.listings (business_id, category, title, quantity, unit) values (t.bid('Old Hand Co'), 'wood', 'Old hand draft ' || i, 1, 'pieces');
+  end loop;
+end $$;
+reset role;
+do $$ begin perform t.eq((select count(*) from public.listings where title like 'Old hand draft %'), 7::bigint, '14f account older than 7 days is exempt'); end $$;
+
+-- 14g-: delete_my_account().
+set role anon; set request.jwt.claim.sub = ''; set request.jwt.claims = '{}';
+select t.denied($q$ select public.delete_my_account() $q$, '14g anon cannot delete accounts');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ff'; set request.jwt.claims = '{"is_anonymous": true}';
+select t.fails($q$ select public.delete_my_account() $q$, '28000', '14h anonymous sign-in cannot delete');
+reset role; set request.jwt.claims = '{}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+select t.fails($q$ select public.delete_my_account() $q$, '42501', '14i super admin cannot delete through the RPC');
+reset role;
+
+-- Gone Co: sole member, two listings, a photo row and file, a conversation with Beta Builders.
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000d03';
+select public.create_business('Gone Co', 'Miami', '33101');
+insert into public.listings (business_id, status, category, title, quantity, unit, not_hazardous_declared)
+values (t.bid('Gone Co'), 'published', 'metal', 'Gone steel', 5, 'pieces', true),
+       (t.bid('Gone Co'), 'draft', 'wood', 'Gone draft', 1, 'pieces', false);
+insert into storage.objects (bucket_id, name) values ('listing-photos', t.bid('Gone Co') || '/' || t.lid('Gone steel') || '/1.jpg');
+insert into public.listing_photos (listing_id, storage_path) values (t.lid('Gone steel'), t.bid('Gone Co') || '/' || t.lid('Gone steel') || '/1.jpg');
+select public.start_conversation(t.lid('B steel beams'));
+insert into public.messages (conversation_id, body)
+select id, 'hello from Gone' from public.conversations where buyer_business_id = t.bid('Gone Co');
+select t.fails($q$ select public.delete_my_account() $q$, '55000', '14j refuses while photo files remain in storage');
+do $$ begin perform t.eq(t.affected($q$ delete from storage.objects where name like t.bid('Gone Co') || '/%' $q$), 1::bigint, '14k browser removes its files first'); end $$;
+select public.delete_my_account();
+reset role;
+do $$ begin
+  perform t.eq((select count(*) from auth.users where id = '00000000-0000-0000-0000-000000000d03'), 0::bigint, '14l auth user deleted');
+  perform t.eq((select count(*) from public.profiles where id = '00000000-0000-0000-0000-000000000d03'), 0::bigint, '14m profile deleted');
+  perform t.eq((select count(*) from public.businesses where name = 'Gone Co'), 0::bigint, '14n sole member: business deleted');
+  perform t.eq((select count(*) from public.listings where title in ('Gone steel', 'Gone draft')), 0::bigint, '14o listings deleted');
+  perform t.eq((select count(*) from public.listing_photos where storage_path like '%/1.jpg' and listing_id not in (select id from public.listings)), 0::bigint, '14p photo rows deleted');
+  perform t.eq((select count(*) from public.messages where body = 'hello from Gone'), 0::bigint, '14q conversation with a deleted business goes with it');
+  perform t.eq((select count(*) from public.audit_log where action = 'delete_account' and actor = '00000000-0000-0000-0000-000000000d03'), 1::bigint, '14r deletion is audited');
+  perform t.eq((select detail ->> 'business_deleted' from public.audit_log where action = 'delete_account' order by id desc limit 1), 'true', '14s audit holds counts');
+end $$;
+-- The deleted user's old JWT can do nothing.
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000d03';
+do $$ begin
+  perform t.eq(t.n('select * from public.conversations'), 0::bigint, '14t old token sees nothing');
+end $$;
+select t.fails($q$ select public.delete_my_account() $q$, '28000', '14u old token cannot delete again');
+reset role;
+
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+insert into public.listings (business_id, status, category, title, quantity, unit, not_hazardous_declared)
+values (t.bid('Beta Builders'), 'published', 'wood', 'Beta shared listing', 9, 'pieces', true);
+reset role;
+-- A member of a business that keeps other members: only their own listings go, messages are anonymized.
+update public.profiles set business_id = t.bid('Beta Builders') where id = '00000000-0000-0000-0000-000000000d04';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000d02';
+select public.start_conversation(t.lid('Beta shared listing'));
+insert into public.messages (conversation_id, body)
+select id, 'carl asks' from public.conversations where buyer_business_id = t.bid('Old Hand Co') and listing_id = t.lid('Beta shared listing');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000d04';
+insert into public.listings (business_id, status, category, title, quantity, unit, not_hazardous_declared)
+values (t.bid('Beta Builders'), 'published', 'wood', 'D04 own listing', 3, 'pieces', true);
+insert into public.messages (conversation_id, body)
+select id, 'd04 replies with phone 305 555 0111' from public.conversations where supplier_business_id = t.bid('Beta Builders') and listing_id = t.lid('Beta shared listing');
+select public.delete_my_account();
+reset role;
+do $$ begin
+  perform t.eq((select count(*) from public.listings where title = 'D04 own listing'), 0::bigint, '14v own listing deleted');
+  perform t.eq((select count(*) from public.listings where title = 'Beta shared listing'), 1::bigint, '14w other members listings stay');
+  perform t.eq((select count(*) from public.businesses where name = 'Beta Builders'), 1::bigint, '14x business with other members stays');
+  perform t.eq((select count(*) from public.messages where body like 'd04 replies%'), 0::bigint, '14y message text removed');
+  perform t.eq((select count(*) from public.messages where body = '[message removed]' and sender_id is null), 1::bigint, '14z message anonymized, not deleted');
+  perform t.eq((select count(*) from public.messages where body = 'carl asks'), 1::bigint, '14za other side messages intact');
+  perform t.eq((select count(*) from auth.users where id = '00000000-0000-0000-0000-000000000d04'), 0::bigint, '14zb auth user deleted');
+end $$;
+
 select 'ALL DB TESTS PASSED' as result;

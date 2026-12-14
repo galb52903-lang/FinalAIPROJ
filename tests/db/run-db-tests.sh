@@ -20,3 +20,10 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   $PSQL -d circlo < "$f"
 done
 $PSQL -d circlo -t < "$HERE/rls.test.sql" | grep -v -E "^\s*$" | tail -1
+# supabase/seed.sql: demo data only, applied twice (idempotent), must not create auth users.
+USERS_BEFORE="$($PSQL -d circlo -t -c "select count(*) from auth.users")"
+$PSQL -d circlo < "$ROOT/supabase/seed.sql"
+$PSQL -d circlo < "$ROOT/supabase/seed.sql"
+USERS_AFTER="$($PSQL -d circlo -t -c "select count(*) from auth.users")"
+[ "$USERS_BEFORE" = "$USERS_AFTER" ] || { echo "FAIL: seed.sql created auth users"; exit 1; }
+$PSQL -d circlo -t < "$HERE/seed.test.sql" | grep -v -E "^\s*$" | tail -1

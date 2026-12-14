@@ -1,0 +1,209 @@
+# Circlo build plan: files, owners, contracts (step 12)
+
+Owner: software-architect (Theo). Status: plan for the build, 2026-12-14. Follows decisions 0001-0014; one new proposed record, [0015](decisions/0015-build-time-config-and-headers.md).
+**Rule: you write only the files your name is on.** Need a change in someone else's file? List it under Handoffs. Names below match the five migrations exactly.
+
+## 1. Request paths and key choices
+
+- **Routing.** Single-page app with **history routes** (not hash): email links (`/auth/confirm`) and Google (`/auth/callback`) need real paths. Netlify serves `/index.html` for unknown paths; real files win (a non-forced rewrite).
+- **API paths.** Redirects in `netlify.toml`, in this order. No `config.path` in functions.
+  1. `/api/agent-propose` → `/.netlify/functions/agent-propose-background` (200). Background functions need the `-background` suffix.
+  2. `/api/*` → `/.netlify/functions/:splat` (200).
+  3. `/*` → `/index.html` (200).
+- **Browser config (proposed 0015).** `scripts/build.mjs` writes `public/config.js` from Netlify env at build time: `export const SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `BUILD_ID`. Gitignored, never hard-coded, precached by the service worker so the app boots offline. The build fails if the key does not start with `sb_publishable_` or any `SUPABASE_SECRET*`/`SERVICE_ROLE` variable exists.
+- **Headers (proposed 0015).** Vera owns `scripts/_headers.template` with `__SUPABASE_ORIGIN__`. The build writes `public/_headers` (gitignored) with the exact project origin, so the CSP never needs `*.supabase.co`. Agents cannot edit `scripts/**` (decision 0007).
+- **supabase-js** is vendored as one ESM file, `public/vendor/supabase-js.mjs`, pinned, built by `scripts/vendor-supabase.mjs` (esbuild), committed. No CDN, so CSP stays `script-src 'self'`.
+- **Functions** use `@supabase/supabase-js` and `@anthropic-ai/sdk` from `package.json`. Each request gets its own Supabase client with the publishable key and the caller's JWT (decision 0010).
+- **Shared math is duplicated on purpose.** `public/` is agent-editable (0007), so function code never imports from `public/`. Milo keeps `public/js/lib/insight.js` and `netlify/functions/_lib/scoring.mjs` in sync with a test, like the prescreen sync test.
+
+## 2. Files and owners
+
+Agent keys: Kit = supabase-auth-engineer, Nico = pwa-mobile-engineer, Juno = netlify-engineer, Sable = ui-designer, Wren = ux-designer, Dana = supabase-data-engineer, Iris = ai-material-identification-engineer, Milo = matching-pricing-engineer, Remy = api-integration-expert, Quinn = agent-console-engineer, Ruth = trust-safety-expert, Tess = qa-engineer, Vera = security-engineer. "gen" = generated at build, gitignored.
+
+| File | Owner |
+| --- | --- |
+| `netlify.toml`, `package.json`, `package-lock.json`, `.gitignore`, `.nvmrc`, `.env.example` (names only, no values), `README.md` | Juno |
+| `scripts/build.mjs` (config.js, _headers from template, copies `data/warm-v16.json`, `data/bls-series.json` → `public/data/`, runs build-agents) | Juno |
+| `scripts/build-agents.mjs` → `netlify/functions/_generated/agents.json` (gen) | Quinn |
+| `scripts/vendor-supabase.mjs`, `public/vendor/supabase-js.mjs`, `public/vendor/README.md` (version + sha256) | Kit |
+| `scripts/_headers.template` | Vera |
+| `public/config.js`, `public/_headers`, `public/data/*.json` | gen (by `scripts/build.mjs`) |
+| `public/index.html`, `public/offline.html`, `public/manifest.webmanifest`, `public/sw.js`, `public/icons/{icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon-180.png, favicon.svg}` | Nico |
+| `public/js/app.js` (shell: header, tab bar, footer links incl. How it works and Resources, offline banner, unread badge), `public/js/router.js`, `public/js/routes.js`, `public/js/lib/camera.js`, `public/js/lib/install.js` | Nico |
+| `public/css/tokens.css`, `base.css`, `components.css`, `glass.css`, `public/js/ui/components.js` | Sable |
+| `public/js/supabase.js`, `public/js/auth.js`, `public/js/api.js` | Kit |
+| `public/js/pages/{sign-in-sheet, auth-confirm, auth-callback, auth-update-password, business}.js`, `public/css/pages/auth.css` | Kit |
+| `public/js/data/{listings, needs, messages, business}.js` | Dana |
+| `public/js/pages/{browse, listing, sell, my-listings, needs, need-matches, messages, conversation, how-it-works, resources, not-found}.js`, `public/js/ui/format.js`, `public/css/pages/marketplace.css` | Wren |
+| `public/js/lib/photos.js`, `public/js/lib/identify.js` | Iris |
+| `public/js/lib/insight.js` | Milo |
+| `public/js/lib/geocode.js` | Remy |
+| `public/js/lib/prescreen.js`, `public/js/lib/report.js`, `public/js/data/review.js`, `public/js/pages/{review, policy}.js`, `public/css/pages/review.css` | Ruth |
+| `public/js/pages/agents.js`, `public/js/agents/{sse, chat, proposals, diff-view}.js`, `public/css/pages/agents.css` | Quinn |
+| `netlify/functions/_lib/http.mjs` | Juno |
+| `netlify/functions/_lib/guard.mjs`, `_lib/supabase.mjs` | Kit |
+| `netlify/functions/identify-material.mjs`, `_lib/identify-schema.mjs`, `_lib/identify-prompt.mjs` | Iris |
+| `netlify/functions/match.mjs`, `_lib/scoring.mjs`; `data/match-weights.json` (exists) | Milo |
+| `netlify/functions/geocode.mjs`, `refresh-prices.mjs`, `_lib/open-meteo.mjs`, `_lib/bls.mjs`; `data/warm-v16.json`, `data/bls-series.json` | Remy |
+| `netlify/functions/agents.mjs`, `agent-chat.mjs`, `agent-propose-background.mjs`, `agent-approve.mjs`, `_lib/{claude, models, agents-loader, allowlist, github}.mjs` | Quinn |
+| `supabase/migrations/20261215120000_ai_hazard_flag.sql` (new), `supabase/seed.sql`, `tests/db/**` | Dana |
+| `tests/helpers/{fake-supabase, fake-request}.mjs` | Kit (wave 1; others import, never edit) |
+| `tests/unit/<module>.test.mjs`, `tests/functions/<function>.test.mjs` | the owner of the module or function under test |
+| `tests/unit/headers.test.mjs` | Vera |
+| `tests/e2e/**`, `playwright.config.mjs` | Tess |
+| `docs/architecture-plan.md`, `docs/decisions/0015-*.md` | Theo |
+
+Not touched in step 12: `.claude/**`, `CLAUDE.md`, `knowledge/**`, the five existing migrations.
+
+## 3. Browser routes (`public/js/routes.js`)
+
+Each entry: `{ path, load: () => import('./pages/x.js'), auth: 'none' | 'user' | 'business' | 'super_admin', title }`. `business` means signed in with `profiles.business_id`; if it is missing the router sends the user to `/business?next=…`.
+
+| Path | Page | Auth |
+| --- | --- | --- |
+| `/` | browse | none (decision 0003) |
+| `/listing/:id` | listing | none |
+| `/sell`, `/sell/:id` (edit draft) | sell | business |
+| `/my-listings` | my-listings | business |
+| `/needs`, `/needs/:id` | needs, need-matches | business |
+| `/messages`, `/messages/:id` | messages, conversation | business |
+| `/business` | business (create or edit, contacts) | user |
+| `/review` | review | super_admin |
+| `/agents` | agents (+ Refresh prices, approvals counter) | super_admin |
+| `/how-it-works`, `/resources`, `/policy` | how-it-works, resources, policy | none |
+| `/auth/confirm`, `/auth/callback`, `/auth/update-password` | Kit's auth pages | none |
+| anything else | not-found | none |
+
+The sign-in sheet is a modal, not a route (auth screens spec). The client-side `auth` check is UX only; RLS and the function guard enforce access.
+
+## 4. Browser module interfaces (exact exports)
+
+- **Page module (every `pages/*.js` except sign-in-sheet):** `export default async function render(root, { params, query, session, profile })`. Returns an optional cleanup function; the router calls it on leave (stops polling).
+- **`router.js` (Nico):**
+  - `startRouter({ root, routes })`
+  - `navigate(path, { replace = false } = {})`
+  - `currentRoute() → { path, params, query }`
+  - `setTitle(text)`
+  - It intercepts clicks on same-origin `<a href="/…">`.
+- **`supabase.js` (Kit):** `getClient()`: a singleton built from `/config.js` with `{ auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } }`.
+- **`auth.js` (Kit):**
+  - `signUp({email, password, displayName})`, `signIn({email, password})`, `signInWithGoogle(next)`, `sendPasswordReset(email)`, `updatePassword(pw)`, `signOut()`, `confirmFromEmailLink(href)`. Each returns `{ ok, field?, message?, … }`, as in `knowledge/supabase-auth-engineer/examples/auth-client.mjs`.
+  - `getSession()`
+  - `getProfile({ refresh = false } = {}) → {id, display_name, role, business_id} | null`
+  - `onAuthChange(cb) → unsubscribe`
+  - `accessToken({ minTtlSeconds = 60 }) → string | null`: refreshes if it would expire sooner.
+  - `isSuperAdmin(profile)`
+- **`pages/sign-in-sheet.js` (Kit):** `openSignInSheet({ mode = 'login', next, reason }) → Promise<boolean>`.
+- **`api.js` (Kit):**
+  - `apiFetch(path, { method = 'POST', body, signal, minTtlSeconds = 60 }) → Promise<json>`. It adds `Authorization: Bearer`.
+  - `class ApiError extends Error { status; code; body }`. Thrown for non-2xx and for offline (`code: 'offline'`).
+- **`ui/components.js` (Sable).** All helpers build DOM with `textContent`. **No `innerHTML` with data anywhere in the app.**
+  - `h(tag, attrs, ...children)`, `clear(el)`
+  - `button({ label, variant = 'primary'|'secondary'|'plain'|'destructive', onClick, type, disabled })`
+  - `field({ id, label, type, value, required, hint, error, attrs })`, `select({ id, label, options, value })`
+  - `openSheet({ title, content, onClose }) → { close }`, `showToast(message, { tone = 'info'|'success'|'error' })`
+  - `emptyState({ title, body, action })`, `spinner(label)`, `badge(text, tone)`, `card({ media, title, meta, href })`
+- **`ui/format.js` (Wren):** `money(n, unit)`, `qty(n, unit)`, `miles(n)`, `relativeTime(date)`, `co2e(t)`.
+- **`data/*.js` (Dana).** Every function returns data or throws an `Error` with `.code` (the Postgres code).
+  - **`listings.js`**:
+    - `searchListings({ category, q, near: {lat, lon}, radiusMi, limit = 50 })`: published only, bounding-box filter, rows include `business: {name, city, verification}` and `photos`.
+    - `getListing(id)`, `photoUrls(paths, expiresIn = 3600)` (createSignedUrls).
+    - `createDraftListing()` creates a placeholder draft (category `other`, title `Untitled draft`, quantity 1, unit `each`) for the business and returns its id, so photos have a folder.
+    - `updateListing(id, patch)`, `publishListing(id) → 'published' | 'pending_review'`, `myListings()`, `deleteListing(id)`, `addPhotoRows(listingId, paths)`.
+  - **`needs.js`**: `listMyNeeds()`, `getNeed(id)`, `createNeed(f)`, `updateNeed(id, patch)`, `deleteNeed(id)`.
+  - **`messages.js`**: `startConversation(listingId)` (rpc `start_conversation`), `listConversations()` (with `unread`), `getMessages(id, { afterId })`, `sendMessage(id, body)`, `markRead(id)` (rpc `mark_conversation_read`), `unreadCount()`.
+  - **`business.js`**: `createBusiness({name, city, zip, email, phone})` (rpc `create_business`), `getMyBusiness()`, `updateMyBusiness(patch)`, `getContacts(businessId)`.
+- **`lib/photos.js` (Iris):** `resizeImage(file, { maxEdge = 1568, quality = 0.85 }) → Blob` (JPEG); `uploadListingPhotos({ businessId, listingId, files }) → { paths }` (`upsert: false`, new UUID names, then `addPhotoRows`).
+- **`lib/identify.js` (Iris):** `identifyMaterial({ listingId, photoPaths, note }) → { status: 'ok', draft, reviewStatus, lowConfidence } | { status: 'rate_limited' | 'unavailable' | 'error', message }`.
+- **`lib/insight.js` (Milo):**
+  - `haversineMiles(a, b)`, `boundingBox({lat, lon}, miles)`
+  - `loadInsightData()`: `/data/warm-v16.json`, `/data/bls-series.json` and `price_index` rows.
+  - `priceInsight(listing, data) → { label: 'below'|'typical'|'above'|null, ppiChangePct }`
+  - `co2eAvoided(listing, data) → metric tons | null`
+- **`lib/geocode.js` (Remy):** `resolvePlace(query) → {lat, lon, label} | null`. It reads `geocode_cache` first; then calls `/api/geocode` if signed in, otherwise throws `Error('sign_in_required')`. Also `currentPosition() → {lat, lon} | null`.
+- **`lib/camera.js` (Nico):** `pickPhotos({ max = 3, capture = true }) → File[]`. **`lib/install.js`:** `initInstallPrompt()`.
+- **`lib/prescreen.js` (Ruth):** `prescreen(text) → boolean`, the same list as the SQL. **`lib/report.js`:** `openReportSheet(listingId)`.
+- **`agents/sse.js` (Quinn):** `streamChat({ agent, messages, signal, onText }) → { stop_reason }`.
+
+## 5. Function contracts
+
+**Common to all functions:**
+
+- **The guard runs first.** `const g = await guard(req, opts); if (g.error) return g.error;` then `g.user = {id, role}` and `g.supabase` (the user-JWT client).
+- **Bodies.** JSON in and out, `cache-control: no-store`, request body at most 64 KB unless stated.
+- **Errors:** `{ "error": code, "message": text }`.
+
+| Code | Status |
+| --- | --- |
+| `bad_request` | 400 |
+| `unauthenticated` | 401 |
+| `forbidden` | 403 |
+| `not_found` | 404 |
+| `method_not_allowed` | 405 |
+| `conflict` | 409 |
+| `rate_limited` | 429 |
+| `upstream_error` | 502 |
+| `unavailable` | 503 (also `AGENTS_ENABLED=false`) |
+
+**`_lib/http.mjs` (Juno)** exports:
+
+- `json(status, body)`, `error(status, code, message)`, `readJson(req, { maxBytes })`, `requireMethod(req, 'POST')`.
+- `pgError(err)`, which maps Postgres codes: 42501→403, 28000→401, 54000→429, P0002→409, 22023→400, other→500.
+
+**`_lib/guard.mjs` (Kit):**
+
+- `guard(req, { role = 'user' | 'super_admin', usage, limit, agent })`. It wraps `makeGuard` from `knowledge/security-engineer/examples/auth-guard.mjs` with real deps from `_lib/supabase.mjs` and returns the error shape above.
+- `makeGuard(deps)` stays exported for tests.
+
+| Method + path | Function (owner) | Role, limit | Request → 200 response | Extra errors |
+| --- | --- | --- | --- | --- |
+| POST `/api/identify-material` | identify-material.mjs (Iris), sync 60 s | user with a business; `bump_ai_usage('identify')`, 10 a day, 30 if verified (0006) | `{listing_id, photo_paths[1..3], note?≤500}` → `{draft:{title, category, subtype, description, condition, estimated_quantity, quantity_unit, estimated_weight_lbs, hazard_flag, warm_material, questions[], uncertain_fields[]}, status:'draft'\|'pending_review', lowConfidence}` (contract: `knowledge/software-architect/examples/interface-identify-material.md`). If `hazard_flag`, it calls rpc `flag_listing_hazard(listing_id, reason)`. `hazard_reason` is never returned. | 403 paths not under `<my_business_id>/<listing_id>/`; 503 `ai_unavailable` |
+| POST `/api/match` | match.mjs (Milo), sync | user with a business; no counter (reads only, ≤ 500 rows) | `{need_id, limit?≤50}` → `{need_id, origin:{lat,lon}, results:[{listing_id, title, category, subtype, quantity, unit, price, price_unit, distance_mi, score(0-100), reasons[], price_insight:{label, ppi_change_pct}, co2e_avoided_t}]}` | 400 `needs_location` (business has no lat/lon); 404 need not found (RLS) |
+| POST `/api/geocode` | geocode.mjs (Remy), sync | signed-in permanent user (the `cache_geocode` rule) | `{query 2..100}` → `{query, lat, lon, label, cached}`. Cache first, then Open-Meteo, then rpc `cache_geocode`. | 404 no match; 502 Open-Meteo |
+| POST `/api/refresh-prices` | refresh-prices.mjs (Remy), sync; **no schedule** (0014 §8) | super_admin | `{}` → `{rows_upserted, series_count, fetched_at}` through rpc `upsert_price_index` (≤ 500 rows) | 429 if the latest `price_index.fetched_at` is under 12 h old (BLS v1: 25 a day); 502 BLS |
+| GET `/api/agents` | agents.mjs (Quinn) | super_admin, agent switch | → `{agents:[{name, display_name, model_alias, model_id, description, personality, knowledge_files[]}], approvals_used, approvals_limit:12}` | 503 |
+| POST `/api/agent-chat` | agent-chat.mjs (Quinn), streaming 60 s | super_admin, agent switch; `bump_ai_usage('agent_chat')` 50 a day (0012) | `{agent, messages:[{role:'user'\|'assistant', content}] ≤ 40, ≤ 100 KB}` → `text/event-stream`: `event: text` `{text}`, `event: done` `{stop_reason}`, `event: error` `{error, message}` | 404 unknown agent; errors before the stream starts are JSON |
+| POST `/api/agent-propose` | agent-propose-background.mjs (Quinn), background 15 min | super_admin, agent switch; `bump_ai_usage('agent_propose')` 10 a day + `create_agent_proposal` limit | The browser first calls rpc `create_agent_proposal(p_agent, p_request)` → id, then POSTs `{proposal_id}` → **202, no body**. The function runs `save_agent_proposal_result(id,'running')`, then `'ready'` with `diff` and `files[{path, content}]` (≤ 10 files, allow-list checked), or `'failed'` with `error`. The browser polls `agent_proposals` every 5 s for up to 16 min. | Errors land in the row (`failed`), never in the response |
+| POST `/api/agent-approve` | agent-approve.mjs (Quinn), sync | super_admin, agent switch; 12 a month (rpc) | `{proposal_id}` → rpc `approve_agent_proposal` → files → allow-list check again → one Git Data API commit on `GITHUB_REPO` main (no force) → rpc `record_agent_commit` → `{proposal_id, commit_sha, approvals_used}` | 429 monthly limit; 409 not ready, or `main_moved` (GitHub 422); 400 path not allowed; 502 GitHub |
+
+**Reject goes straight to the database:** the browser calls rpc `reject_agent_proposal`. So does the approvals counter: rpc `approvals_used_this_month`.
+
+**Background token:** before `agent-propose` the browser calls `accessToken({ minTtlSeconds: 1200 })`, so the JWT outlives the 15-minute run (JWT expiry is 3600 s).
+
+**Agent files at runtime:** `netlify.toml` sets `included_files = [".claude/agents/**", "knowledge/**"]` for the agent functions (exact syntax: Juno to verify).
+
+## 6. Data access: direct (RLS) or through a function
+
+| Through the browser with supabase-js (RLS) | Through a function (secret or server check) |
+| --- | --- |
+| Read published listings, photos (signed URLs), businesses; contacts when signed in; own listings and needs (CRUD); `create_business`; storage upload; `start_conversation`, messages read and insert, `mark_conversation_read`; `listing_reports` insert; `geocode_cache` and `price_index` reads; review queue reads and `review_listing` (super admin); `agent_proposals` reads, `create_agent_proposal`, `reject_agent_proposal`, `approvals_used_this_month` | identify-material (Claude key); agent-chat, agent-propose (Claude key); agent-approve (GitHub token); agents (agent files kept out of `public/`); geocode (writes the cache, keeps Open-Meteo calls server-side); refresh-prices (BLS key optional); match (heavier read + scoring, one contract) |
+
+**New RPC (Dana, migration `20261215120000_ai_hazard_flag.sql`).** `flag_listing_hazard(p_listing_id uuid, p_reason text) returns void`:
+
+- Why it is needed: members cannot update `hazard_flag` (no column grant), but the draft must exist before photos upload.
+- It is `security definer` with `search_path = ''`, granted to `authenticated` only, and the caller's business must own the listing.
+- It only raises the flag. If the listing is `published`, it moves it to `pending_review`.
+- It writes `audit_log` with action `ai_hazard` and `detail.reason` (≤ 500 chars). The review page reads the reason there.
+- Dana adds tests in `tests/db/`.
+
+## 7. Waves
+
+| Wave | In parallel | Inputs |
+| --- | --- | --- |
+| 1 Foundation | Juno (package.json, netlify.toml, build.mjs, _lib/http.mjs, README skeleton); Kit (vendor supabase-js, supabase/auth/api.js, guard + supabase libs, auth pages, business page, test helpers); Nico (shell, router, routes, sw, manifest, icons, camera, install); Sable (CSS + components.js); Dana (hazard-flag migration + tests, seed, `js/data/*`); Vera (`_headers.template`, headers test) | this plan, migrations, auth screens spec, decisions |
+| 2 Features | Iris (identify function + photos/identify libs); Milo (match + scoring + insight); Remy (geocode, refresh-prices, data json, geocode.js); Quinn (agent functions, build-agents, Agents page); Ruth (review page, policy page, prescreen.js, report.js); Wren (all marketplace pages, How it works, Resources); Tess (e2e scaffold + mocks against these contracts) | wave 1 files; section 4 and 5 contracts |
+| 3 Review | Vera (every function, the RPC, headers, CSP); Sable + Wren (every screen); Tess (release gate: `npm test`, Playwright phone + desktop, axe); Theo (consistency) | waves 1-2 |
+| 4 Deploy | Juno: one batched production deploy (15 credits) | green gate, the user's manual steps done |
+
+**The service worker never caches** `/api/*`, `*.supabase.co`, `/auth/*` or `/config.js` across builds (key the cache by `BUILD_ID`). Navigations are network-first, then the cached `/index.html`, then `/offline.html`.
+
+## 8. Risks and mitigations
+
+| Risk | Mitigation |
+| --- | --- |
+| Approve counted, but the GitHub commit fails (the row stays `approved`) | The UI shows "Not committed" and offers Reject. The proposal is not retried automatically. Follow-up: a `retry` path (decision below) |
+| An agent edits `public/js/**` that runs with the admin's session | Approve shows the full diff; CSP has no external script hosts; function code and `sw.js` stay human-only (0007, 0011) |
+| `/api/match` and `/api/geocode` have no daily counter | Signed-in only; geocode cache first; Open-Meteo allows 600 a minute. Add an `ai_usage` kind later if abused |
+| Anonymous visitors cannot geocode a new ZIP | Device location, or ZIPs already in `geocode_cache`; Dana seeds the demo area's ZIPs |
+| A placeholder draft fails the "≥ 3 chars title" check | The placeholder title is `Untitled draft`; the sell page replaces it before publish |
+| Two experts edit one file | The ownership table above; the reviewer rejects edits outside it |
