@@ -58,7 +58,7 @@ test('happy path: running -> ready with a server-made diff and base_sha; counted
   const ready = s.saves[1];
   assert.deepEqual(ready.p_files, [{ path: 'docs/notes.md', content: '# Notes\nfixed\n', base_sha: SHA('e') }]);
   assert.match(ready.p_diff, /^Summary: Fix the docs typo\./);
-  assert.match(ready.p_diff, /--- a\/docs\/notes.md\n\+\+\+ b\/docs\/notes.md\n@@ -1,2 \+1,2 @@\n #Notes|-typo\n\+fixed/);
+  assert.ok(ready.p_diff.includes('--- a/docs/notes.md\n+++ b/docs/notes.md\n@@ -1,2 +1,2 @@\n # Notes\n-typo\n+fixed\n'), ready.p_diff);
   assert.equal(s.counts.agent_propose, 1);
   // The tool list, effort and model come from the agent and models.mjs.
   const p = s.fc.requests[0].params;
