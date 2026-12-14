@@ -99,3 +99,5 @@ See [README](README.md) for the research these roles rely on.
 4. **Release gate.** `qa-engineer` runs all the test layers. `netlify-engineer` confirms the deploy and the credit budget.
 
 `agent-builder` runs whenever an agent, skill or knowledge folder needs to change. All handoffs go through `orchestrator`.
+
+Each agent's first name, model (opus, sonnet or haiku) and personality are listed in [agent-brains.md](agent-brains.md).

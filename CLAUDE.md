@@ -19,6 +19,7 @@ Circlo is a B2B marketplace, delivered as an installable PWA on Netlify, for sur
 - `docs/01` to `docs/07`: the research, one topic per file, with sources.
 - `docs/decisions/`: accepted decisions 0001 to 0009. Follow them; propose changes instead of making them.
 - `docs/expert-roster.md`: who does what, and which skills each agent has.
+- `docs/agent-brains.md`: each agent's name, model and personality.
 - `knowledge/<agent>/`: each agent's own notes from official docs and its worked examples. Agents read their folder before answering (see `knowledge/README.md`).
 
 ## The team
@@ -27,21 +28,21 @@ The 15 expert agents are defined in `.claude/agents/`, and the 17 shared skills 
 
 | Agent | Area |
 | --- | --- |
-| `orchestrator` | Runs the team; the only agent the user needs to talk to |
-| `agent-builder` | Builds and fixes agents, skills and knowledge folders |
-| `software-architect` | Overall design, folder layout, decisions |
-| `api-integration-expert` | Open-Meteo Geocoding, BLS prices, EPA WARM data |
-| `supabase-data-engineer` | Schema, RLS, storage, seed data |
-| `ai-material-identification-engineer` | Photo-to-listing with Claude vision |
-| `matching-pricing-engineer` | Match score, distance, price insight, CO2e |
-| `trust-safety-expert` | Prohibited materials, review queue, verification |
-| `pwa-mobile-engineer` | Installable, offline, camera |
-| `security-engineer` | Threat model, auth, secrets, reviews |
-| `agent-console-engineer` | Agents page, chat, proposals, GitHub commits |
+| `orchestrator` (Maya) | Runs the team; the only agent the user needs to talk to |
+| `agent-builder` (Felix) | Builds and fixes agents, skills and knowledge folders |
+| `software-architect` (Theo) | Overall design, folder layout, decisions |
+| `api-integration-expert` (Remy) | Open-Meteo Geocoding, BLS prices, EPA WARM data |
+| `supabase-data-engineer` (Dana) | Schema, RLS, storage, seed data |
+| `ai-material-identification-engineer` (Iris) | Photo-to-listing with Claude vision |
+| `matching-pricing-engineer` (Milo) | Match score, distance, price insight, CO2e |
+| `trust-safety-expert` (Ruth) | Prohibited materials, review queue, verification |
+| `pwa-mobile-engineer` (Nico) | Installable, offline, camera |
+| `security-engineer` (Vera) | Threat model, auth, secrets, reviews |
+| `agent-console-engineer` (Quinn) | Agents page, chat, proposals, GitHub commits |
 | `ui-designer-apple-liquid-glass` (Sable) | Visual design |
 | `ux-designer-apple-hig` (Wren) | Flows and copy |
-| `qa-engineer` | Tests and release gate |
-| `netlify-engineer` | Config, env vars, deploys, credit budget |
+| `qa-engineer` (Tess) | Tests and release gate |
+| `netlify-engineer` (Juno) | Config, env vars, deploys, credit budget |
 
 ## How the team works
 
