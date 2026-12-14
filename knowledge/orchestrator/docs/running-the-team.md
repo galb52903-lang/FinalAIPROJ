@@ -35,7 +35,7 @@ Done when: <testable criteria>
 ## Decisions and deploys
 
 - **Collect every "Decision for the user" from a wave** and ask them **together**, with a recommendation each.
-- **Decisions `docs/decisions/0001–0013` are accepted; `0014` is proposed (step 11).** Experts propose changes; they do not reverse decisions.
+- **Decisions `docs/decisions/0001–0014` are accepted.** Experts propose changes; they do not reverse decisions.
 
 ## When no Agent tool is available (step 11 lesson)
 

@@ -47,12 +47,13 @@ All thirteen were accepted on 2026-12-14 (1 to 9 after the step 5 research, 10 t
 11. Agents may not change `public/sw.js` (amends decision 7).
 12. Agent Console limits: 12 approvals a month, 50 chat turns and 10 proposals a day. The AI output schema gains `uncertain_fields` and a `warm_material` enum.
 13. Before a commercial launch: register a BLS API key and buy Open-Meteo's commercial plan.
+14. Login: email and password (at least 10 characters, letters and digits) plus Continue with Google, PKCE, token-hash email links, roles in `profiles`, one business per user, custom SMTP before outside users. Accepted MVP risks: a user can declare a listing not hazardous without the AI; the first lookup can seed a wrong geocode-cache entry (the admin can delete it).
 
 ## Open questions
 
 - **Before a commercial launch (decision 0013):** register a free BLS API key (`BLS_API_KEY` in Netlify, which enables the v2 catalog to confirm series titles) and buy Open-Meteo's commercial plan.
 - How the scheduled `refresh-prices` function writes `price_index` without a user JWT. Until launch, the super admin triggers the refresh from the Agents page (the user's step 11 answer; docs/build-plan.md).
-- Custom SMTP for Supabase Auth: the built-in email reaches only project team members, at 2 an hour (decision 0014, proposed).
+- **Before outside users sign up (decision 0014):** set up custom SMTP in Supabase. The built-in email reaches only project team members, at 2 an hour.
 - Which competitors to benchmark, and their fees. Competitor sites could not be opened in this session.
 - The exact titles of the BLS PPI series in the mapping, plus series for plastic resins and construction materials. Confirming titles needs the v2 catalog, so it waits for the BLS key above.
 - Whether to allow regulated non-hazardous industrial waste (for example scrap metal to licensed recyclers), and the Florida rules for scrap dealers and C&D debris.

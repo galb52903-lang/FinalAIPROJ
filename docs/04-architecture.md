@@ -50,7 +50,7 @@ Retrieved 2026-12-14. Sources are listed at the end.
 | Table | Key columns | Row level security (summary) |
 | --- | --- | --- |
 | `profiles` | id (= auth.users.id), display_name, role (`user` or `super_admin`), business_id | Created by a trigger on sign-up; read own row (super admin reads all); update `display_name` only. **Role and business can never be changed by the user** (no column grant + guard trigger) |
-| `businesses` | id, name, city, zip, lat, lon, verification (`none`, `email`, `verified`), verified_at | Anyone can read; created only by `create_business()` (one per user, decision 0014 proposed); members update name, place; only `set_business_verification()` (super admin) changes verification |
+| `businesses` | id, name, city, zip, lat, lon, verification (`none`, `email`, `verified`), verified_at | Anyone can read; created only by `create_business()` (one per user, decision 0014); members update name, place; only `set_business_verification()` (super admin) changes verification |
 | `business_contacts` | business_id, email, phone | Signed-in, non-anonymous users read; members update their own |
 | `listings` | id, business_id, status (`draft`, `pending_review`, `published`, `rejected`, `sold`, `expired`), category, subtype, title, description, condition, quantity, unit, weight_lbs, price, price_unit, warm_material, ai_confidence, hazard_flag, not_hazardous_declared, lat, lon, pickup_from, expires_at | Anyone can read `published` listings; members manage their own business's listings; a trigger raises `hazard_flag` on prohibited keywords and turns a member's "publish" of a flagged or queued listing into `pending_review`; only `review_listing()` (super admin, logged) publishes or rejects from the queue |
 | `listing_photos` | listing_id, storage_path, position | Follows the parent listing |
@@ -88,7 +88,7 @@ A worked example with tests is in `knowledge/supabase-data-engineer/examples/000
 - **Profiles.** A trigger creates a `profiles` row with role `user` at sign-up. The super admin is promoted by hand (`supabase/manual/promote-super-admin.sql`).
 - **Functions.** Every function verifies the token with `getClaims` and reads the role from `profiles` with the user's own JWT.
 - **Details.**
-  - Design: `knowledge/supabase-auth-engineer/` and decision 0014 (proposed).
+  - Design: `knowledge/supabase-auth-engineer/` and decision 0014.
   - Screens: `docs/auth-screens-spec.md`.
   - Manual set-up: `docs/build-plan.md`.
 
@@ -96,7 +96,7 @@ A worked example with tests is in `knowledge/supabase-data-engineer/examples/000
 
 - **Private bucket `listing-photos`.** Buckets are private by default. A public bucket would expose every file, drafts included, to anyone who has its path.
 - **Upload policy.** Users may upload only to the folder `<business_id>/<listing_id>/`. Use `storage.foldername(name)` in the policy, as in Supabase's per-user folder example.
-- **Display.** Photos are shown through **signed URLs** created for published listings. A signed URL skips the policy check, because Storage checked the policies when it created the URL. Because no function holds a secret key (decision 0010), the **browser** creates them: a storage select policy lets anyone read files in the folder of a *published* listing; drafts and pending listings stay private (decision 0014, proposed).
+- **Display.** Photos are shown through **signed URLs** created for published listings. A signed URL skips the policy check, because Storage checked the policies when it created the URL. Because no function holds a secret key (decision 0010), the **browser** creates them: a storage select policy lets anyone read files in the folder of a *published* listing; drafts and pending listings stay private (decision 0014).
 - **Resize first.** The browser resizes to at most 1568 px on the long edge before upload. That matches Claude's recommended size and protects the 1 GB free storage.
 
 ## Search, distance and matching

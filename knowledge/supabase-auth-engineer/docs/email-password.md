@@ -70,7 +70,7 @@
 - **The built-in sender allows 2 emails per hour on every plan.**
 - **Custom SMTP** works on the Free plan. Enabling it in the dashboard raises the email limit to 30 an hour, and the limit can be changed.
   - The SMTP password is a secret: it goes **only** into Supabase > Authentication > SMTP, never into code, docs or Netlify.
-- **Consequence:** real users outside the team cannot sign up with email, or reset a password, until custom SMTP is set up. Google sign-in does not need email. This is a decision for the user (decision 0014, proposed).
+- **Consequence:** real users outside the team cannot sign up with email, or reset a password, until custom SMTP is set up. Google sign-in does not need email. This is a decision for the user (decision 0014).
 
 ## Rate limits (defaults)
 

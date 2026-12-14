@@ -26,7 +26,7 @@ node --test tests/db/*.test.mjs                                    # SQL prescre
 ## Lessons from building it (step 11)
 
 - **The PKCE verifier lives in the browser that started the flow.** Email links therefore use `token_hash` with `verifyOtp`, which works on any device.
-- **Supabase's built-in email reaches only project team members** (2 emails an hour). Real users need custom SMTP (decision 0014, proposed).
+- **Supabase's built-in email reaches only project team members** (2 emails an hour). Real users need custom SMTP (decision 0014).
 - **`signOut()` defaults to `global`.** Use `{ scope: 'local' }`.
 - **A role-change test passed for the wrong reason at first:** the trigger caught what the column grant should have caught. `tests/db/rls.test.sql` section 0 now checks the grants themselves, with `has_column_privilege`.
 - **Google's own documentation pages could not be fetched.** Google-console wording is unverified; the steps come from Supabase's Google guide.

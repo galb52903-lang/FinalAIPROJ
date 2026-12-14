@@ -22,4 +22,4 @@ description: "Write short architecture decision records (ADRs) in docs/decisions
 - Number new records after the highest existing number, and add a row to docs/decisions/README.md.
 - Never edit an accepted decision's meaning. Write a new record that supersedes it.
 - Only the user accepts decisions. Agents write `proposed` records and list them under "Decisions for the user".
-- Current accepted decisions are 0001 to 0013. Read them before proposing anything that touches scope, data, security or plans.
+- Current accepted decisions are 0001 to 0014. Read them before proposing anything that touches scope, data, security or plans.

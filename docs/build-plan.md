@@ -60,7 +60,7 @@ Nothing below needs a secret in code, docs, prompts, Netlify or GitHub. The Goog
    - **Allow manual linking: off.**
 3. **Password rules (Attack Protection / Password settings):**
    - Minimum length **10**.
-   - Required characters: **letters and digits** (recommended; see the decisions).
+   - Required characters: **letters and digits** (decision 0014).
    - Leaked-password protection needs Pro, so leave it off.
 4. **Authentication > URL Configuration:**
    - **Site URL:** `https://<site>.netlify.app`
@@ -136,7 +136,7 @@ There is **no** Supabase secret-key variable (decision 0010). `function-deps.mjs
 
 ## Open points
 
-- **Decision 0014** (proposed) waits for the user.
+- **Decision 0014** accepted by the user (step 11 answers).
 - **`delete_my_account()` RPC:** delete the user's listings and anonymize their messages (docs/06).
 - **Per-day listing limit for new accounts** (docs/06: 5 a day). It is not in the migrations yet.
 - **The iPhone Home Screen app with Google sign-in** must be tested on a real device.

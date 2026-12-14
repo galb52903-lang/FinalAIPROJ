@@ -1,6 +1,6 @@
 # 0014. Login design: PKCE, token-hash email links, profiles by trigger, one business per user
 
-- **Status:** proposed (step 11; only the user accepts)
+- **Status:** accepted (the user, step 11 answers, 2026-12-14)
 - **Date:** 2026-12-14
 - **Research:** docs 04, 05, 06; knowledge/supabase-auth-engineer/docs/
 
@@ -20,6 +20,7 @@
    - Users cannot change `role` or `business_id`: there is no column grant, and a guard trigger blocks it anyway.
    - The super admin is promoted only by `supabase/manual/promote-super-admin.sql`, run in the SQL Editor.
 5. **One business per user in the MVP,** created with the `create_business()` RPC. Team invitations come later.
+   - **Password rule:** at least 10 characters, with letters and digits (Supabase: Authentication > Providers > Email).
 6. **Review queue.** A super admin publishes or rejects a flagged listing only through `review_listing()`, which writes `audit_log`. There is no direct admin update policy.
 7. **Published photos.** A storage select policy lets anyone read files in the folder of a **published** listing, so the browser creates the signed URLs itself.
    - This replaces "signed URLs created server-side" in docs/04: there is no secret key to do that (decision 0010).
@@ -29,6 +30,7 @@
 9. **Custom SMTP before real users.**
    - Supabase's built-in email reaches only project team members, at 2 emails an hour.
    - Before anyone outside the team signs up with email or resets a password, the user sets up custom SMTP in Supabase (Authentication > SMTP). The SMTP password lives only there.
+   - A team-only demo may use the built-in sender plus Continue with Google.
 
 ## Why
 
@@ -40,7 +42,7 @@
 ## Consequences
 
 - **Manual set-up** is in docs/build-plan.md, under "Manual steps": Supabase URL configuration, email templates, SMTP, password rules, the Google provider, and the Google Cloud OAuth client.
-- **Residual risks (see the step 11 report):**
+- **Residual risks the user accepted for the MVP (step 11 answers):**
   - A user can skip the AI and enter `hazard_flag = false` themselves. This is mitigated by the database keyword prescreen, the declaration, and three reports hiding a listing.
   - The first caller can seed a wrong `geocode_cache` entry. The cache is insert-only, and the super admin can delete entries.
 - **Account deletion** removes the profile (cascade). Removing listings and anonymizing messages (docs/06) still needs a `delete_my_account()` RPC: a handoff.

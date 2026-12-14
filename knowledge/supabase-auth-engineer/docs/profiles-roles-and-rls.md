@@ -26,7 +26,7 @@
 | Every sign-up gets a profile with role `user` | `on_auth_user_created` trigger → `handle_new_user()`; role never read from metadata | 1a, 1b |
 | Users read only their own profile | policy `read own profile`; super admin reads all (`admins read all profiles`) | 3a, 3h, 3j |
 | Users can never change their role or business | no column grant on `role` / `business_id` (0c), **and** `protect_profile_columns` trigger | 3d, 3e, 3i |
-| A user joins a business only through `create_business()` | one business per user (decision 0014, proposed) | 2a–2e |
+| A user joins a business only through `create_business()` | one business per user (decision 0014) | 2a–2e |
 | Super admin is set by hand | `supabase/manual/promote-super-admin.sql` in the SQL Editor | 1 (setup) |
 | Contact details: signed-in, permanent users only | `business_contacts` + `is_permanent_user()` | 4b–4d |
 | Only `super_admin` reviews flagged listings | `review_listing()` checks `is_super_admin()`; no admin update policy | 5q–5v |
