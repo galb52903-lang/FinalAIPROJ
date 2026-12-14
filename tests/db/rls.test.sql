@@ -760,4 +760,16 @@ select t.fails($q$ update public.businesses set lat = 95 where name = 'Coastal R
 reset role;
 do $$ begin perform t.eq((select lat from public.businesses where name = 'Coastal Reuse'), 25.8195::double precision, '17d location saved'); end $$;
 
+-- ===== 18. Prescreen whitespace list (migration 10) =====
+do $$ declare c int; begin
+  foreach c in array array[9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8195, 8202, 8232, 8233, 8239, 8287, 12288, 65279] loop
+    perform t.eq(public.listing_text_needs_review('spray' || chr(c) || 'can'), true, '18a spray can split by U+' || to_hex(c));
+    perform t.eq(public.listing_text_needs_review('used' || chr(c) || chr(c) || 'oil'), true, '18b used oil, doubled U+' || to_hex(c));
+  end loop;
+  -- The letter v must not be treated as whitespace (E'\v' would be 'v').
+  perform t.eq(public.listing_text_needs_review('solvent'), true, '18c solvent still matches (v is not whitespace)');
+  perform t.eq(public.listing_text_needs_review('valve covers'), false, '18d valve covers pass');
+  perform t.eq(public.listing_text_needs_review('spray' || chr(8203) || 'can'), false, '18e zero width space (U+200B) is not in the list');
+end $$;
+
 select 'ALL DB TESTS PASSED' as result;
