@@ -290,3 +290,24 @@ test('business page: edit mode shows the saved business, patches it, and offers 
   assert.ok(toasts.some((t) => /logged out on this device/.test(t.message)));
   assert.deepEqual(nav.at(-1), ['/', { replace: true }]);
 });
+
+test('business page: returns to a listing path with a query string after saving; 23505 also continues to next', async () => {
+  const { nav, deps } = setup();
+  const root = new FakeEl('main');
+  await renderBusiness(root, { query: { next: '/listing/abc-123?message=1' } }, { ...deps, data: bizData(), geocode: { resolvePlace: async () => null } });
+  await submitBiz(root, goodVals);
+  assert.deepEqual(nav.at(-1), ['/listing/abc-123?message=1', { replace: true }]);
+
+  const dup = bizData({ createBusiness: async () => { throw Object.assign(new Error('x'), { code: '23505' }); } });
+  const r2 = new FakeEl('main');
+  await renderBusiness(r2, { query: { next: '/sell' } }, { ...deps, data: dup });
+  await submitBiz(r2, goodVals);
+  assert.deepEqual(nav.at(-1), ['/sell', { replace: true }]);
+
+  for (const bad of ['https://evil.test/', '/auth/callback', 'javascript:alert(1)']) {
+    const r3 = new FakeEl('main');
+    await renderBusiness(r3, { query: { next: bad } }, { ...deps, data: bizData(), geocode: { resolvePlace: async () => null } });
+    await submitBiz(r3, goodVals);
+    assert.deepEqual(nav.at(-1), ['/', { replace: true }]);
+  }
+});

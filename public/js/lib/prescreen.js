@@ -1,7 +1,7 @@
 // Trust and safety rules shared by the browser (Ruth). No DOM, no network: safe to import anywhere.
 //
 // prescreen(text) MUST give the same answer as the database function public.listing_text_needs_review
-// (latest definition: supabase/migrations/20261215120100_review_fixes.sql), which the listings trigger runs on
+// (latest definition: supabase/migrations/20261215120200_prescreen_unicode_whitespace.sql), which the trigger runs on
 // concat_ws(' ', category, subtype, title, description). tests/unit/prescreen-sync.test.mjs checks the
 // word list against the SQL and against knowledge/trust-safety-expert/examples/prescreen.mjs, and runs
 // both on the same inputs (also on a real Postgres when one is installed).
@@ -34,15 +34,18 @@ const wordsPattern = (words) => new RegExp(`(^|[^a-z0-9])(${words.map(escape).jo
 const ALL = wordsPattern(PRESCREEN_WORDS);
 const BY_REASON = PROHIBITED.map((p) => ({ reason: p.reason, re: wordsPattern(p.words) }));
 
-// Whitespace: the SQL collapses '\s+'. Postgres agrees with this class for every character up to U+07FF
-// (ASCII whitespace yes; U+0085 and U+00A0 no). For Unicode spaces above U+07FF (U+1680, U+2000-U+200A,
-// U+2028, U+3000, ...) Postgres 16 gave different answers for byte-identical strings in our tests, so the
-// browser does not guess: it collapses ASCII whitespace only. The database trigger remains the authority.
-// tests/unit/prescreen-sync.test.mjs checks this against a real Postgres.
-const PG_SPACE = /[\t\n\v\f\r ]+/g;
+// Whitespace collapsed to one space before matching. EXACTLY the list in the SQL bracket expression of
+// supabase/migrations/20261215120200_prescreen_unicode_whitespace.sql (an explicit list because Postgres 16's
+// '\s' was inconsistent above U+07FF). U+200B zero width space is deliberately NOT in the list.
+// tests/unit/prescreen-sync.test.mjs parses the SQL list and compares it with this one.
+export const WHITESPACE_CODEPOINTS = Object.freeze([
+  0x20, 0x09, 0x0a, 0x0d, 0x0c, 0x0b, 0xa0, 0x1680,
+  0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a,
+  0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff,
+]);
+const PG_SPACE = /[ \t\n\r\f\v\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+/g;
 
-// Same as the SQL since migration 20261215120100_review_fixes:
-// regexp_replace(coalesce(lower(p_text), ''), '\s+', ' ', 'g')
+// Same as the SQL: regexp_replace(coalesce(lower(p_text), ''), '[<the list>]+', ' ', 'g')
 const normalize = (text) => (text === null || text === undefined ? '' : String(text)).toLowerCase().replace(PG_SPACE, ' ');
 
 /** true when the text would send a listing to review. Mirrors public.listing_text_needs_review. */

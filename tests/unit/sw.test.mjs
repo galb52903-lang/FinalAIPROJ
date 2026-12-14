@@ -100,6 +100,7 @@ test('never handled: api, functions, cross-origin (Supabase), non-GET, Range, sw
     w.request('/api/agents'), w.request('/.netlify/functions/x'), w.request('/auth/confirm?token=1'),
     w.request('/rest/v1/listings', { origin: 'https://abc.supabase.co' }),
     w.request('/storage/v1/object/sign/x', { origin: 'https://abc.supabase.co' }),
+    w.request('/storage/v1/object/sign/listing-photos/b/l/p.jpg?token=jwt', { origin: 'https://abc.supabase.co' }),
     w.request('/js/app.js', { method: 'POST' }), w.request('/js/app.js', { headers: { range: 'bytes=0-9' } }), w.request('/sw.js'),
   ]) assert.equal(await w.fetchEvent(req), null, req.url);
   assert.equal(w.state.fetched.length, before);

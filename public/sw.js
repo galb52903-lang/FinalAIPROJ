@@ -35,7 +35,7 @@ const OPTIONAL = [
   '/js/ui/components.js', '/js/ui/format.js',
   '/js/data/listings.js', '/js/data/needs.js', '/js/data/messages.js', '/js/data/business.js', '/js/data/review.js',
   '/js/pages/sign-in-sheet.js', '/js/pages/auth-confirm.js', '/js/pages/auth-callback.js', '/js/pages/auth-update-password.js',
-  '/js/pages/business.js', '/js/pages/browse.js', '/js/pages/listing.js', '/js/pages/sell.js', '/js/pages/my-listings.js',
+  '/js/pages/business.js', '/js/pages/account.js', '/js/pages/browse.js', '/js/pages/listing.js', '/js/pages/sell.js', '/js/pages/my-listings.js',
   '/js/pages/needs.js', '/js/pages/need-matches.js', '/js/pages/messages.js', '/js/pages/conversation.js',
   '/js/pages/how-it-works.js', '/js/pages/resources.js', '/js/pages/policy.js', '/js/pages/not-found.js',
   '/js/pages/review.js', '/js/pages/agents.js',

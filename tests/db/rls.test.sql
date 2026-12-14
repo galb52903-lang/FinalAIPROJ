@@ -772,4 +772,20 @@ do $$ declare c int; begin
   perform t.eq(public.listing_text_needs_review('spray' || chr(8203) || 'can'), false, '18e zero width space (U+200B) is not in the list');
 end $$;
 
+-- ===== 19. Every column the sell page writes is updatable by a member on their own listing =====
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+insert into public.listings (business_id, category, title, quantity, unit) values (t.bid('Coastal Reuse'), 'other', 'Untitled draft', 1, 'each');
+do $$ begin
+  perform t.eq(t.affected($q$ update public.listings set category = 'wood', subtype = 'pallets', title = 'Coastal sell page draft',
+      description = 'Clean pallets', condition = 'used', quantity = 20, unit = 'pallets', weight_lbs = 900, price = 4.5,
+      price_unit = 'per pallet', warm_material = 'Dimensional Lumber', ai_confidence = 0.8, not_hazardous_declared = true,
+      lat = 25.8, lon = -80.3, pickup_from = current_date, expires_at = now() + interval '30 days'
+      where title = 'Untitled draft' and business_id = t.bid('Coastal Reuse') $q$), 1::bigint, '19a member updates every sell-page column');
+  perform t.eq((select price_unit from public.listings where title = 'Coastal sell page draft'), 'per pallet', '19b price_unit saved');
+  perform t.eq((select not_hazardous_declared from public.listings where title = 'Coastal sell page draft'), true, '19c declaration saved');
+end $$;
+select t.denied($q$ update public.listings set updated_at = now() - interval '1 year' where title = 'Coastal sell page draft' $q$, '19d updated_at is not writable');
+select t.denied($q$ update public.listings set created_by = null where title = 'Coastal sell page draft' $q$, '19e created_by is not writable');
+reset role;
+
 select 'ALL DB TESTS PASSED' as result;

@@ -125,7 +125,12 @@ export default async function render(root, ctx = {}, deps = {}) {
       else return render(root, ctx, deps);
     } catch (err) {
       save.setLoading(false);
-      if (err?.code === '23505') { await auth.getProfile({ refresh: true }); return render(root, ctx, deps); }
+      if (err?.code === '23505') {
+        // Already has a business (another tab): carry on to where the user was going.
+        await auth.getProfile({ refresh: true });
+        if (query.next) return navigate(next, { replace: true });
+        return render(root, ctx, deps);
+      }
       status.append(ui.banner(saveErrorMessage(err, isOnline()), { tone: 'danger' }));
     }
   } },

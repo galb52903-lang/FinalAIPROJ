@@ -1,6 +1,6 @@
 // Tiny static server for public/ that behaves like Netlify's "/* -> /index.html (200)" rewrite:
 // real files win, unknown paths get index.html. If the generated public/config.js is missing, a
-// harmless stub is served so the app boots (test values only, never a real key).
+// harmless stub is always served instead, so the app boots (test values only, never a real key).
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
@@ -21,6 +21,7 @@ export async function startStaticServer({ build = 'test-1' } = {}) {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     hits.push(path);
     const send = (status, type, body) => { res.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache' }); res.end(body); };
+    if (path === '/config.js') return send(200, TYPES['.js'], stubConfig(currentBuild)); // always the stub: tests never use a real generated config
     const file = normalize(join(ROOT, path === '/' ? 'index.html' : path));
     if (!file.startsWith(ROOT)) return send(403, 'text/plain', 'no');
     try {

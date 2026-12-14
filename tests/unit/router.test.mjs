@@ -11,7 +11,7 @@ test('every planned path resolves to its page module', () => {
   const expected = {
     '/': 'browse', '/listing/abc': 'listing', '/sell': 'sell', '/sell/abc': 'sell', '/my-listings': 'my-listings',
     '/needs': 'needs', '/needs/n1': 'need-matches', '/messages': 'messages', '/messages/c1': 'conversation',
-    '/business': 'business', '/review': 'review', '/agents': 'agents', '/how-it-works': 'how-it-works',
+    '/business': 'business', '/account': 'account', '/review': 'review', '/agents': 'agents', '/how-it-works': 'how-it-works',
     '/resources': 'resources', '/policy': 'policy', '/auth/confirm': 'auth-confirm', '/auth/callback': 'auth-callback',
     '/auth/update-password': 'auth-update-password',
   };
@@ -67,6 +67,7 @@ test('route auth levels match the plan', () => {
   assert.equal(auth['/'], 'none');
   assert.equal(auth['/sell'], 'business');
   assert.equal(auth['/business'], 'user');
+  assert.equal(auth['/account'], 'user');
   assert.equal(auth['/agents'], 'super_admin');
   assert.equal(auth['/review'], 'super_admin');
   assert.equal(auth['/how-it-works'], 'none');

@@ -124,7 +124,7 @@ authButton.addEventListener('click', async () => {
   }
 });
 
-// The Account tab links to /business. For a signed-out user the router's gate opens the sign-in sheet.
+// The Account tab links to /account. For a signed-out user the router's gate opens the sign-in sheet.
 
 // ---- Install UI ----------------------------------------------------------------------------
 initInstallPrompt();

@@ -58,7 +58,7 @@ export function displayNameOf(body, name) {
 async function listFiles(dir, base = dir) {
   if (!existsSync(dir)) return [];
   const out = [];
-  for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     if (entry.name.startsWith('.')) continue;
     const full = path.join(dir, entry.name);
     if (entry.isSymbolicLink()) continue;
