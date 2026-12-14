@@ -86,7 +86,7 @@ export async function deleteMyAccount() {
   }
   const { data, error } = await db.rpc('delete_my_account');
   if (error) fail(error);
-  await db.auth.signOut();
+  await db.auth.signOut({ scope: 'local' });
   return data; // { listings_deleted, messages_anonymized, business_deleted }
 }
 

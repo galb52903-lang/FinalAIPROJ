@@ -1,4 +1,4 @@
-// Shared DOM helpers for the marketplace pages (Wren). Safe DOM only (components.js h(); no innerHTML).
+// Shared DOM helpers for the marketplace pages (Wren). Safe DOM only, through components.js h().
 import { h, badge, card, insightChip, co2eChip, categoryBadge, verifiedBadge, icon, errorState, offlineState } from './components.js';
 import { categoryLabel, conditionLabel, qty, money, miles, relativeTime, photoAlt, isOfflineError } from './format.js';
 
@@ -88,4 +88,46 @@ export function failureView(err, { onRetry, title = 'This didn’t load', body =
   return isOfflineError(err)
     ? offlineState({ title: 'You’re offline', body: 'Connect to the internet to see this. Pages you opened before may still work.', onRetry })
     : errorState({ title, body, onRetry });
+}
+
+// ---- need form (used by Needs and Matches) ----
+import { field as fieldEl, select as selectEl, button as buttonEl, banner as bannerEl, openSheet, showToast } from './components.js';
+import { CATEGORIES, UNITS, validateNeed, dataErrorMessage } from './format.js';
+import { createNeed, updateNeed } from '../data/needs.js';
+
+/** Sheet to post or edit a need. onSaved(row) runs after a successful save. */
+export function openNeedSheet({ need = null, onSaved } = {}) {
+  const v = need || {};
+  const s = (x) => (x === null || x === undefined ? '' : String(x));
+  const f = {
+    category: selectEl({ id: 'ncat', label: 'Material', value: v.category || 'other', options: CATEGORIES, required: true }),
+    subtype: fieldEl({ id: 'nsub', label: 'Type or grade (optional)', value: s(v.subtype), hint: 'For example HDPE or 2x4 offcuts.' }),
+    qty_min: fieldEl({ id: 'nmin', label: 'Least you need (optional)', value: s(v.qty_min), attrs: { inputmode: 'decimal' } }),
+    qty_max: fieldEl({ id: 'nmax', label: 'Most you can take (optional)', value: s(v.qty_max), attrs: { inputmode: 'decimal' } }),
+    unit: selectEl({ id: 'nunit', label: 'Unit', value: s(v.unit), options: [{ value: '', label: 'Choose a unit' }, ...UNITS.map((u) => ({ value: u.value, label: u.label }))] }),
+    max_distance_mi: fieldEl({ id: 'ndist', label: 'Farthest distance in miles (optional)', value: s(v.max_distance_mi), hint: 'Straight-line distance from your business.', attrs: { inputmode: 'numeric' } }),
+    budget: fieldEl({ id: 'nbud', label: 'Total budget in USD (optional)', value: s(v.budget), attrs: { inputmode: 'decimal' } }),
+    wanted_by: fieldEl({ id: 'nwant', label: 'Needed by (optional)', type: 'date', value: s(v.wanted_by).slice(0, 10) }),
+  };
+  const err = h('div');
+  const save = buttonEl({ label: need ? 'Save changes' : 'Post need', type: 'submit', full: true });
+  const form = h('form', { class: 'stack', novalidate: true }, f.category, f.subtype, h('div', { class: 'mk-two' }, f.qty_min, f.qty_max), f.unit, f.max_distance_mi, f.budget, f.wanted_by, err, save);
+  const sheet = openSheet({ title: need ? 'Edit need' : 'Post a need', content: form });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clear(err);
+    const raw = Object.fromEntries(Object.entries(f).map(([k, c]) => [k, c.value()]));
+    const r = validateNeed(raw);
+    for (const k of Object.keys(f)) f[k].setError?.(r.errors[k] || null);
+    const first = Object.keys(f).find((k) => r.errors[k]);
+    if (first) { f[first].input.focus(); return; }
+    save.setLoading(true);
+    try {
+      const row = need ? await updateNeed(need.id, r.values) : await createNeed(r.values);
+      sheet.close();
+      showToast(need ? 'Need updated.' : 'Need posted.', { tone: 'success' });
+      onSaved?.(row);
+    } catch (e2) { err.append(bannerEl(dataErrorMessage(e2, 'need'), { tone: 'danger' })); save.setLoading(false); }
+  });
+  return sheet;
 }

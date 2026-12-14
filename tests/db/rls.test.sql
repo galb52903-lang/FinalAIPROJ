@@ -750,4 +750,14 @@ do $$ begin
   perform t.eq(has_function_privilege('authenticated', 'public.my_listing_review_notes()', 'EXECUTE'), true, '16z authenticated can execute');
 end $$;
 
+-- ===== 17. A member sets their own business location (lat, lon) after a ZIP lookup =====
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+do $$ begin
+  perform t.eq(t.affected($q$ update public.businesses set lat = 25.8195, lon = -80.3553 where name = 'Coastal Reuse' $q$), 1::bigint, '17a member sets own lat and lon');
+  perform t.eq(t.affected($q$ update public.businesses set lat = 1, lon = 1 where name = 'Beta Builders' $q$), 0::bigint, '17b cannot set another business location');
+end $$;
+select t.fails($q$ update public.businesses set lat = 95 where name = 'Coastal Reuse' $q$, '23514', '17c latitude out of range is rejected');
+reset role;
+do $$ begin perform t.eq((select lat from public.businesses where name = 'Coastal Reuse'), 25.8195::double precision, '17d location saved'); end $$;
+
 select 'ALL DB TESTS PASSED' as result;

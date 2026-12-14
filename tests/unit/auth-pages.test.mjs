@@ -29,7 +29,7 @@ const fakeAuth = (over = {}) => {
     ...over,
   };
 };
-const setup = (authOver) => { const f = createFakeUi(); const auth = fakeAuth(authOver); const nav = []; return { ...f, auth, nav, navigate: async (p, o) => nav.push([p, o]), deps: { ui: f.ui, auth, navigate: async (p, o) => nav.push([p, o]), googleMark: () => null } }; };
+const setup = (authOver) => { const f = createFakeUi(); const auth = fakeAuth(authOver); const nav = []; return { ...f, auth, nav, navigate: async (p, o) => nav.push([p, o]), deps: { ui: f.ui, auth, navigate: async (p, o) => nav.push([p, o]), googleMark: () => null, timers: { setInterval: () => 1, clearInterval: () => {} } } }; };
 const fill = (root, id, value) => findById(root, id).parent.setValue(value);
 const body = (sheet) => sheet.body;
 

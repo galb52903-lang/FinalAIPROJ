@@ -48,3 +48,24 @@ test('database errors become plain messages; a throw never escapes', async () =>
   assert.equal(boom.code, 'unknown');
   assert.match(reportErrorMessage('whatever'), /couldn’t send/);
 });
+
+test('own listing (42501 report_own_listing) gets its own friendly message', async () => {
+  const r = await submitReport({ listingId: ID, reason: 'fake', online: true,
+    client: fakeClient({ error: { code: '42501', message: 'report_own_listing: you cannot report your own listing' } }) });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'own_listing');
+  assert.equal(r.message, 'You can’t report your own listing. To change or remove it, open My listings.');
+  // A plain RLS refusal (same code, other message) keeps the generic text.
+  assert.match(reportErrorMessage('42501', 'new row violates row-level security policy'), /can’t be reported right now/);
+});
+
+test('daily limit (54000 report_limit_daily) gets a friendly message, not database wording', async () => {
+  const r = await submitReport({ listingId: ID, reason: 'spam', online: true,
+    client: fakeClient({ error: { code: '54000', message: 'report_limit_daily: at most 10 reports a day' } }) });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'daily_limit');
+  assert.match(r.message, /most reports allowed for today/);
+  assert.doesNotMatch(r.message, /report_limit_daily|54000/);
+  // 54000 without the prefix is not mistaken for the report limit.
+  assert.match(reportErrorMessage('54000', 'something else'), /couldn’t send/);
+});

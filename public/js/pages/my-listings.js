@@ -18,8 +18,14 @@ export default async function render(root) {
     try {
       rows = await myListings();
       try {
-        const { data } = await getClient().rpc('my_listing_review_notes');
-        for (const n of data || []) if (n.note) notes.set(n.listing_id, n.note); // latest decision wins when sorted by caller
+        const lib = await import('../data/listings.js');
+        if (typeof lib.myReviewNotes === 'function') {
+          const map = await lib.myReviewNotes(); // { listing_id: { decision, note, decided_at } }
+          for (const [id, n] of Object.entries(map || {})) if (n?.note) notes.set(id, n.note);
+        } else {
+          const { data } = await getClient().rpc('my_listing_review_notes');
+          for (const n of data || []) if (n.note && !notes.has(n.listing_id)) notes.set(n.listing_id, n.note);
+        }
       } catch { notes = new Map(); }
     } catch (err) {
       if (!alive) return;
@@ -56,7 +62,7 @@ export default async function render(root) {
         }),
         h('div', { class: 'mk-row-note' },
           s.hint ? h('p', { class: 'text-footnote text-secondary' }, s.hint) : null,
-          r.status === 'rejected' && note ? h('p', { class: 'text-footnote' }, h('strong', null, 'Reviewer’s note: '), note) : null,
+          (r.status === 'rejected' || r.status === 'pending_review') && note ? h('p', { class: 'text-footnote' }, h('strong', null, 'Reviewer’s note: '), note) : null,
           actions));
     });
     page.append(listGroup(items, { label: 'Your listings' }));

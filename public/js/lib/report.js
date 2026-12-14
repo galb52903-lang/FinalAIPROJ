@@ -3,6 +3,9 @@
 //   * the listing must be published,
 //   * one report per user per listing (unique (listing_id, reporter_id)).
 // Three reports from different users move the listing to pending_review (trigger, docs/06).
+// Since migration 20261215120100_review_fixes a before-insert trigger also refuses:
+//   42501 'report_own_listing: …'  a report on your own business's listing
+//   54000 'report_limit_daily: …'  more than 10 reports in 24 hours
 //
 // openReportSheet() loads the UI modules lazily, so the pure parts below are testable under node --test.
 
@@ -35,9 +38,19 @@ export function validateReport({ reason, note } = {}) {
   return { ok: true, value: { reason, note: n || null } };
 }
 
-/** Pure: a plain message for a database or network error code. */
-export function reportErrorMessage(code) {
-  switch (code) {
+/** Pure: the error kind from a Postgres code and message (the trigger's message prefix decides 42501 and 54000). */
+export function reportErrorKind(code, message = '') {
+  const m = String(message ?? '');
+  if (code === '42501' && m.startsWith('report_own_listing')) return 'own_listing';
+  if (code === '54000' && m.startsWith('report_limit_daily')) return 'daily_limit';
+  return code;
+}
+
+/** Pure: a plain message for a database or network error. Database wording is never shown. */
+export function reportErrorMessage(code, message) {
+  switch (reportErrorKind(code, message)) {
+    case 'own_listing': return 'You can’t report your own listing. To change or remove it, open My listings.';
+    case 'daily_limit': return 'You’ve sent the most reports allowed for today. Thanks for helping. You can send more tomorrow.';
     case '23505': return 'You already reported this listing. Thanks, it’s with our team.';
     case '42501': return 'This listing can’t be reported right now. It may already be under review.';
     case '23503': return 'This listing is no longer available.';
@@ -63,7 +76,10 @@ export async function submitReport({ listingId, reason, note, client, online = g
     const sb = await resolveClient(client);
     // reporter_id is set by the column default (auth.uid()) and checked by the policy; never sent.
     const { error } = await sb.from('listing_reports').insert({ listing_id: listingId, reason: v.value.reason, note: v.value.note });
-    if (error) return { ok: false, code: error.code || 'unknown', message: reportErrorMessage(error.code) };
+    if (error) {
+      const kind = reportErrorKind(error.code, error.message);
+      return { ok: false, code: kind || 'unknown', message: reportErrorMessage(error.code, error.message) };
+    }
     return { ok: true };
   } catch {
     return { ok: false, code: 'unknown', message: reportErrorMessage('unknown') };

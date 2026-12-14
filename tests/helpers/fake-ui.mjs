@@ -7,7 +7,7 @@ export class FakeEl {
   constructor(tag, attrs = {}) {
     this.tag = tag; this.attrs = {}; this.children = []; this.listeners = {}; this.parent = null;
     this._text = null; this.focused = false;
-    for (const [k, v] of Object.entries(attrs)) {
+    for (const [k, v] of Object.entries(attrs || {})) {
       if (v === null || v === undefined || v === false) continue;
       if (/^on[A-Z]/.test(k)) this.addEventListener(k.slice(2).toLowerCase(), v);
       else this.attrs[k] = v === true ? '' : String(v);

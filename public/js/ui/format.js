@@ -352,7 +352,7 @@ export const COPY = Object.freeze({
   dailyLimit: 'You’ve reached today’s limit for this. Try again tomorrow.',
   needsLocation: 'Add a ZIP code to your business so we can measure distance.',
   noBusiness: 'Add your business first, then try again.',
-  filesNotRemoved: 'Some photo files couldn’t be removed, so your account is still here. Try again.',
+  filesNotRemoved: 'We’re still removing your photos, so your account is still here. Try again.',
   adminAccount: 'Admin accounts can’t be deleted here. Contact the Circlo team.',
 });
 
@@ -390,6 +390,7 @@ export function dataErrorMessage(err, context = 'generic', { online } = {}) {
   if (code === '23505') return context === 'conversation' ? COPY.generic : 'That already exists.';
   if (code === 'P0002') return COPY.notFound;
   if (code === '55000') return COPY.filesNotRemoved;
+  if (code === '28000') return COPY.sessionEnded;
   if (code === 'PGRST301' || /jwt expired/i.test(message)) return COPY.sessionEnded;
   return COPY.generic;
 }

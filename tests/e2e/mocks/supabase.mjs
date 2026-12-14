@@ -5,6 +5,7 @@ import { SUPABASE_ORIGIN, AUTH_STORAGE_KEY, businesses, listings, priceIndex, ge
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 // Unsigned fake JWT (not a secret; the mock never verifies it).
+export const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 export const fakeJwt = (user, exp) => `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub: user.id, role: 'authenticated', email: user.email, exp })}.test`;
 
 export function sessionFor(user) {
@@ -129,7 +130,8 @@ export async function installSupabaseMock(context, state) {
       }
       if (method === 'PATCH') {
         const hit = queryTable(rows, url.searchParams);
-        hit.forEach((r) => Object.assign(r, body));
+        const patch = body?.status === 'published' && state.forcePublishStatus ? { ...body, status: state.forcePublishStatus } : body;   // the database decides (hazard -> pending_review)
+        hit.forEach((r) => Object.assign(r, patch));
         return json(200, wantsObject ? (hit[0] ?? null) : hit);
       }
       if (method === 'DELETE') { for (const r of queryTable(rows, url.searchParams)) rows.splice(rows.indexOf(r), 1); return route.fulfill({ status: 204 }); }

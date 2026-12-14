@@ -1,7 +1,7 @@
 // Trust and safety rules shared by the browser (Ruth). No DOM, no network: safe to import anywhere.
 //
 // prescreen(text) MUST give the same answer as the database function public.listing_text_needs_review
-// (supabase/migrations/20261214120100_listings_needs_moderation.sql), which the listings trigger runs on
+// (latest definition: supabase/migrations/20261215120100_review_fixes.sql), which the listings trigger runs on
 // concat_ws(' ', category, subtype, title, description). tests/unit/prescreen-sync.test.mjs checks the
 // word list against the SQL and against knowledge/trust-safety-expert/examples/prescreen.mjs, and runs
 // both on the same inputs (also on a real Postgres when one is installed).
@@ -29,16 +29,25 @@ export const PROHIBITED = Object.freeze([
 export const PRESCREEN_WORDS = Object.freeze(PROHIBITED.flatMap((p) => p.words));
 
 const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-// Same shape as the SQL: (^|[^a-z0-9])(word|word|…)s?([^a-z0-9]|$) on lower(text).
+// Same shape as the SQL: (^|[^a-z0-9])(word|word|…)s?([^a-z0-9]|$) on the normalized lower(text).
 const wordsPattern = (words) => new RegExp(`(^|[^a-z0-9])(${words.map(escape).join('|')})s?([^a-z0-9]|$)`);
 const ALL = wordsPattern(PRESCREEN_WORDS);
 const BY_REASON = PROHIBITED.map((p) => ({ reason: p.reason, re: wordsPattern(p.words) }));
 
-const lower = (text) => (text === null || text === undefined ? '' : String(text)).toLowerCase();
+// Whitespace: the SQL collapses '\s+'. Postgres agrees with this class for every character up to U+07FF
+// (ASCII whitespace yes; U+0085 and U+00A0 no). For Unicode spaces above U+07FF (U+1680, U+2000-U+200A,
+// U+2028, U+3000, ...) Postgres 16 gave different answers for byte-identical strings in our tests, so the
+// browser does not guess: it collapses ASCII whitespace only. The database trigger remains the authority.
+// tests/unit/prescreen-sync.test.mjs checks this against a real Postgres.
+const PG_SPACE = /[\t\n\v\f\r ]+/g;
+
+// Same as the SQL since migration 20261215120100_review_fixes:
+// regexp_replace(coalesce(lower(p_text), ''), '\s+', ' ', 'g')
+const normalize = (text) => (text === null || text === undefined ? '' : String(text)).toLowerCase().replace(PG_SPACE, ' ');
 
 /** true when the text would send a listing to review. Mirrors public.listing_text_needs_review. */
 export function prescreen(text) {
-  return ALL.test(lower(text));
+  return ALL.test(normalize(text));
 }
 
 /**
@@ -46,7 +55,7 @@ export function prescreen(text) {
  * word matched: telling someone the word is telling them how to get past the check.
  */
 export function prescreenReasons(text) {
-  const t = lower(text);
+  const t = normalize(text);
   return BY_REASON.filter((r) => r.re.test(t)).map((r) => r.reason);
 }
 
