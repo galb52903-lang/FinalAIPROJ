@@ -78,4 +78,17 @@ export function makeApi({
 }
 
 const app = makeApi();
-export const apiFetch = (path, opts) => app.apiFetch(path, opts);
+
+// Setup mode (no Supabase settings at build time): answer from the demo stand-ins in js/demo/api.js.
+let demo;
+async function demoMode() {
+  if (demo === undefined) {
+    try { const c = await import('../config.js'); demo = !c.SUPABASE_URL || !c.SUPABASE_PUBLISHABLE_KEY; } catch { demo = false; }
+  }
+  return demo;
+}
+
+export async function apiFetch(path, opts) {
+  if (await demoMode()) return (await import('./demo/api.js')).demoApiFetch(path, opts, ApiError);
+  return app.apiFetch(path, opts);
+}

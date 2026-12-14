@@ -127,6 +127,18 @@ export async function build({ env = process.env, root = ROOT, log = console.log 
   } else {
     log('note: scripts/build-agents.mjs not found yet; skipped.');
   }
+
+  // Setup mode: a public list of agent names and descriptions for the demo Agents page (no prompts or knowledge).
+  const generated = path.join(root, 'netlify', 'functions', '_generated', 'agents.json');
+  if (setup && existsSync(generated)) {
+    const list = JSON.parse(await readFile(generated, 'utf8')).agents.map((a) => ({
+      name: a.name, display_name: a.display_name, description: a.description, model_alias: a.model_alias,
+      personality: '', knowledge_path: a.knowledge_path, knowledge_files: [],
+    }));
+    await mkdir(path.join(pub, 'data'), { recursive: true });
+    await writeFile(path.join(pub, 'data', 'demo-agents.json'), JSON.stringify({ agents: list }));
+    log('wrote public/data/demo-agents.json');
+  }
   return cfg;
 }
 

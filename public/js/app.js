@@ -48,9 +48,9 @@ registerServiceWorker().catch((err) => console.error('service worker', err));
 import('/config.js').then((c) => {
   if (c.SUPABASE_URL && c.SUPABASE_PUBLISHABLE_KEY) return;
   const b = document.createElement('div');
-  b.className = 'banner banner--warning';
+  b.className = 'banner';
   b.setAttribute('role', 'status');
-  b.textContent = 'Circlo is not connected to its database yet. Browsing, sign-in and listings will work once SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are set in Netlify and the site is redeployed.';
+  b.textContent = 'Demo mode: you’re signed in as a sample admin and everything here is sample data. Changes are not saved after you reload.';
   $('.shell-banners')?.prepend(b);
 }).catch(() => { /* no config.js in local dev */ });
 

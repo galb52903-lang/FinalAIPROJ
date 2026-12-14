@@ -6,10 +6,14 @@
 import { createClient } from '../vendor/supabase-js.mjs';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../config.js';
 import { makeClient } from './lib/supabase-options.js';
+import { createDemoClient } from './demo/client.js';
 
 let client = null;
 
+/** True when the site was built without Supabase settings: the app runs on sample data (js/demo/). */
+export const DEMO_MODE = !SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY;
+
 export function getClient() {
-  client ??= makeClient(createClient, { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY });
+  client ??= DEMO_MODE ? createDemoClient() : makeClient(createClient, { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY });
   return client;
 }
