@@ -1,0 +1,122 @@
+// POST /api/match (Milo). Ranks published listings for one of the caller's needs.
+// Contract: docs/architecture-plan.md section 5. Reads only (at most 500 listings), so there is no usage counter.
+// Every score is a pure function in _lib/scoring.mjs; weights come from data/match-weights.json.
+import { json, error, readJson, requireMethod, pgError } from './_lib/http.mjs';
+import { rankMatches, co2eAvoided, priceInsight, seriesIdFor, assertWeights } from './_lib/scoring.mjs';
+
+export const config = { path: '/api/match' };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_LISTINGS = 500;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 50;
+const LISTING_COLUMNS = 'id, business_id, status, category, subtype, title, condition, quantity, unit, weight_lbs, price, price_unit, warm_material, hazard_flag, lat, lon, pickup_from, expires_at, created_at';
+
+/** Static data files, bundled with the function. Dynamic import with a literal path, so the bundler includes them. */
+export async function loadStaticData() {
+  const [weights, warm, series] = await Promise.all([
+    import('../../data/match-weights.json', { with: { type: 'json' } }),
+    import('../../data/warm-v16.json', { with: { type: 'json' } }),
+    import('../../data/bls-series.json', { with: { type: 'json' } }),
+  ]);
+  return { weights: weights.default.weights, warm: warm.default.factors, series: series.default };
+}
+
+function parseBody(body) {
+  if (typeof body.need_id !== 'string' || !UUID.test(body.need_id)) return { problem: 'need_id must be a UUID.' };
+  let limit = DEFAULT_LIMIT;
+  if (body.limit !== undefined) {
+    if (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > MAX_LIMIT) return { problem: `limit must be a whole number from 1 to ${MAX_LIMIT}.` };
+    limit = body.limit;
+  }
+  return { needId: body.need_id, limit };
+}
+
+/** makeMatch({ guard, loadData, now }) -> handler. Injected so tests need no Supabase. */
+export function makeMatch({ guard, loadData = loadStaticData, now = () => new Date() }) {
+  return async function handler(req) {
+    const bad = requireMethod(req, 'POST');
+    if (bad) return bad;
+    const g = await guard(req, { role: 'user' });
+    if (g.error) return g.error;
+    const parsed = await readJson(req);
+    if (parsed.error) return parsed.error;
+    const p = parseBody(parsed.body);
+    if (p.problem) return error(400, 'bad_request', p.problem);
+
+    const db = g.supabase;
+    try {
+      // RLS: a caller sees only their own business's needs, so someone else's need reads as not found.
+      const needRes = await db.from('needs').select('*').eq('id', p.needId).maybeSingle();
+      if (needRes.error) return pgError(needRes.error);
+      const need = needRes.data;
+      if (!need) return error(404, 'not_found', 'No such need.');
+
+      const bizRes = await db.from('businesses').select('lat, lon').eq('id', need.business_id).maybeSingle();
+      if (bizRes.error) return pgError(bizRes.error);
+      const origin = bizRes.data;
+      if (!origin || origin.lat == null || origin.lon == null) {
+        return error(400, 'needs_location', 'Add your business location (ZIP code) to see matches.');
+      }
+
+      const { weights, warm, series } = await loadData();
+      assertWeights(weights);
+
+      const listRes = await db.from('listings').select(`${LISTING_COLUMNS}, business:businesses(lat, lon, verification)`)
+        .eq('status', 'published').eq('hazard_flag', false).eq('category', need.category).limit(MAX_LISTINGS);
+      if (listRes.error) return pgError(listRes.error);
+      // A listing's own coordinates win; otherwise its business's. No coordinates at all: it cannot be placed, so it is skipped.
+      const listings = (listRes.data ?? []).map((l) => ({
+        ...l,
+        lat: l.lat ?? l.business?.lat ?? null,
+        lon: l.lon ?? l.business?.lon ?? null,
+        verification: l.business?.verification ?? 'none',
+      }));
+
+      const seriesId = seriesIdFor(series, need.category);
+      let priceIndex = [];
+      if (seriesId) {
+        const pi = await db.from('price_index').select('series_id, period, value').eq('series_id', seriesId)
+          .order('period', { ascending: false }).limit(24);
+        if (pi.error) return pgError(pi.error);
+        priceIndex = pi.data ?? [];
+      }
+
+      const at = now();
+      const needForScore = { ...need, lat: origin.lat, lon: origin.lon };
+      const ranked = rankMatches(needForScore, listings, { weights, now: at, limit: p.limit });
+      const results = ranked.map(({ listing: l, score, reasons, miles }) => {
+        const insight = priceInsight(l, { series, priceIndex, comparables: listings, now: at });
+        const take = need.qty_max != null ? Math.min(Number(l.quantity), Number(need.qty_max)) : Number(l.quantity);
+        return {
+          listing_id: l.id,
+          title: l.title,
+          category: l.category,
+          subtype: l.subtype,
+          quantity: l.quantity,
+          unit: l.unit,
+          price: l.price,
+          price_unit: l.price_unit,
+          distance_mi: miles,
+          score,
+          reasons,
+          price_insight: { label: insight.label, ppi_change_pct: insight.ppiChangePct },
+          // The listing's own material, for the quantity this buyer would take. An estimate (EPA WARM v16).
+          co2e_avoided_t: co2eAvoided(l, warm, { quantity: take }),
+        };
+      });
+      return json(200, { need_id: need.id, origin: { lat: origin.lat, lon: origin.lon }, results });
+    } catch {
+      return error(500, 'internal_error', 'Something went wrong. Please try again.');
+    }
+  };
+}
+
+let real;
+export default async function handler(req, context) {
+  if (!real) {
+    const { guard } = await import('./_lib/guard.mjs');
+    real = makeMatch({ guard });
+  }
+  return real(req, context);
+}

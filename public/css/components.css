@@ -48,6 +48,7 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 2.5rem
 .card:has(.card__title a:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .card__title a:focus-visible { outline: none; }
 .card__meta { color: var(--color-text-secondary); font-size: var(--text-subhead); margin: 0; }
+.card__chips .badge { white-space: normal; flex: 0 1 auto; }
 .card__chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); position: relative; }
 
 /* Grouped list rows */
@@ -60,11 +61,11 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 2.5rem
 .list-row__title a { color: var(--color-text); text-decoration: none; }
 .list-row__title a::after { content: ""; position: absolute; inset: 0; }
 .list-row__sub { margin: 0; color: var(--color-text-secondary); font-size: var(--text-subhead); }
-.list-row__trail { color: var(--color-text-secondary); font-size: var(--text-subhead); display: flex; align-items: center; gap: var(--space-2); position: relative; }
+.list-row__trail { flex: none; color: var(--color-text-secondary); font-size: var(--text-subhead); display: flex; align-items: center; gap: var(--space-2); position: relative; }
 .list-row--unread .list-row__title::before { content: "Unread: "; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* Chips and badges: text + icon always */
-.badge { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px; border-radius: var(--radius-pill); font-size: var(--text-footnote); font-weight: 600; line-height: 1.2; background: var(--chip-neutral-bg); color: var(--chip-neutral-fg); }
+.badge { white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px; border-radius: var(--radius-pill); font-size: var(--text-footnote); font-weight: 600; line-height: 1.2; background: var(--chip-neutral-bg); color: var(--chip-neutral-fg); }
 .badge svg { width: 16px; height: 16px; flex: none; }
 .badge--info { background: var(--chip-info-bg); color: var(--chip-info-fg); }
 .badge--success { background: var(--chip-success-bg); color: var(--chip-success-fg); }

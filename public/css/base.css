@@ -17,6 +17,7 @@ p { margin: 0 0 var(--space-3); }
 a { color: var(--color-link); text-underline-offset: 2px; }
 img, svg { max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
 hr { border: 0; border-top: 1px solid var(--color-separator); margin: var(--space-4) 0; }
 
 /* Page layout. The fixed bars cover content, so reserve space and scroll targets clear of them (WCAG 2.4.11). */
