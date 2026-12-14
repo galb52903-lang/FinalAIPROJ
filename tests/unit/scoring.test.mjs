@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import * as S from '../../netlify/functions/_lib/scoring.mjs';
 
 const weights = JSON.parse(readFileSync(new URL('../../data/match-weights.json', import.meta.url))).weights;
-const warm = JSON.parse(readFileSync(new URL('../../knowledge/api-integration-expert/examples/warm-v16.json', import.meta.url))).factors;
+import { existsSync } from 'node:fs';
+const warmFile = existsSync(new URL('../../data/warm-v16.json', import.meta.url)) ? '../../data/warm-v16.json' : '../../knowledge/api-integration-expert/examples/warm-v16.json';
+const warm = JSON.parse(readFileSync(new URL(warmFile, import.meta.url))).factors;
 const NOW = new Date('2026-12-14T12:00:00Z');
 const MIAMI = { lat: 25.77427, lon: -80.19366 };
 const BEACH = { lat: 25.79065, lon: -80.13005 };
@@ -211,15 +213,16 @@ test('ppiChangePct and trendFromRows', () => {
   assert.equal(S.trendFromRows([{ series_id: 'A', period: 'bad', value: 5 }], 'A'), null);
 });
 
-test('seriesIdFor accepts the plausible mapping shapes', () => {
-  assert.equal(S.seriesIdFor({ series: { wood: 'WPU081' } }, 'wood'), 'WPU081');
-  assert.equal(S.seriesIdFor({ wood: 'WPU081' }, 'wood'), 'WPU081');
-  assert.equal(S.seriesIdFor({ categories: { wood: { series_id: 'WPU081' } } }, 'wood'), 'WPU081');
-  assert.equal(S.seriesIdFor({ wood: { id: 'X1' } }, 'wood'), 'X1');
-  assert.equal(S.seriesIdFor({ wood: ['A1', 'B1'] }, 'wood'), 'A1');
-  assert.equal(S.seriesIdFor({ wood: 'WPU081' }, 'metal'), null);
-  assert.equal(S.seriesIdFor(null, 'wood'), null);
-  assert.equal(S.seriesIdFor({ wood: 'WPU081' }, undefined), null);
+test('seriesFor reads data/bls-series.json materials, case-insensitively, null when unmapped', () => {
+  const m = { materials: { HDPE: { series_id: 'WPU066', match: 'proxy' }, Carpet: { series_id: null, match: null }, 'Dimensional Lumber': { series_id: 'WPU081', match: 'close' }, X: { series_id: 'A' } } };
+  assert.deepEqual(S.seriesFor(m, 'hdpe'), { id: 'WPU066', match: 'proxy' });
+  assert.deepEqual(S.seriesFor(m, 'Dimensional Lumber'), { id: 'WPU081', match: 'close' });
+  assert.deepEqual(S.seriesFor(m, 'X'), { id: 'A', match: null });
+  assert.equal(S.seriesFor(m, 'Carpet'), null);
+  assert.equal(S.seriesFor(m, 'Unknown'), null);
+  assert.equal(S.seriesFor(m, null), null);
+  assert.equal(S.seriesFor(null, 'HDPE'), null);
+  assert.equal(S.seriesFor({}, 'HDPE'), null);
 });
 
 test('priceLabel: below, typical, above, and too few comparables', () => {
@@ -257,14 +260,15 @@ test('comparablePrices applies subtype, unit, distance, age, status, self and ha
 test('priceInsight: label from comparables plus PPI trend, both optional', () => {
   const me = { id: 'ME', category: 'plastic', subtype: 'HDPE', unit: 'lbs', price_unit: 'lbs', price: 0.2, ...BEACH };
   const mk = (i) => ({ id: `c${i}`, status: 'published', hazard_flag: false, subtype: 'HDPE', unit: 'lbs', price: 0.3, created_at: '2026-12-10T00:00:00Z', ...MIAMI });
-  const data = { now: NOW, series: { plastic: 'WPU0661' }, comparables: [1, 2, 3, 4, 5].map(mk),
-    priceIndex: [{ series_id: 'WPU0661', period: '2026-10', value: 120 }, { series_id: 'WPU0661', period: '2025-10', value: 100 }] };
+  const data = { now: NOW, warm, series: { materials: { HDPE: { series_id: 'WPU066', match: 'proxy' } } }, comparables: [1, 2, 3, 4, 5].map(mk),
+    priceIndex: [{ series_id: 'WPU066', period: '2026-10', value: 120 }, { series_id: 'WPU066', period: '2025-10', value: 100 }] };
   const r = S.priceInsight(me, data);
   assert.equal(r.label, 'below');
   assert.ok(Math.abs(r.ppiChangePct - 20) < 1e-9);
   assert.equal(r.comparableCount, 5);
+  assert.equal(r.ppiMatch, 'proxy');
   const none = S.priceInsight(me, {});
-  assert.deepEqual(none, { label: null, ppiChangePct: null, comparableCount: 0 });
+  assert.deepEqual(none, { label: null, ppiChangePct: null, ppiMatch: null, comparableCount: 0 });
   assert.equal(S.priceInsight(undefined).label, null);
   assert.equal(S.priceInsight(me, { ...data, series: {} }).ppiChangePct, null);
 });

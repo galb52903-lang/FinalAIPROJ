@@ -2,7 +2,7 @@
 // Contract: docs/architecture-plan.md section 5. Reads only (at most 500 listings), so there is no usage counter.
 // Every score is a pure function in _lib/scoring.mjs; weights come from data/match-weights.json.
 import { json, error, readJson, requireMethod, pgError } from './_lib/http.mjs';
-import { rankMatches, co2eAvoided, priceInsight, seriesIdFor, assertWeights } from './_lib/scoring.mjs';
+import { rankMatches, co2eAvoided, priceInsight, seriesFor, warmKeyFor, assertWeights } from './_lib/scoring.mjs';
 
 export const config = { path: '/api/match' };
 
@@ -73,20 +73,20 @@ export function makeMatch({ guard, loadData = loadStaticData, now = () => new Da
         verification: l.business?.verification ?? 'none',
       }));
 
-      const seriesId = seriesIdFor(series, need.category);
-      let priceIndex = [];
-      if (seriesId) {
-        const pi = await db.from('price_index').select('series_id, period, value').eq('series_id', seriesId)
-          .order('period', { ascending: false }).limit(24);
-        if (pi.error) return pgError(pi.error);
-        priceIndex = pi.data ?? [];
-      }
-
       const at = now();
       const needForScore = { ...need, lat: origin.lat, lon: origin.lon };
       const ranked = rankMatches(needForScore, listings, { weights, now: at, limit: p.limit });
+      // One query for the trend rows of every material that is shown.
+      const ids = [...new Set(ranked.map(({ listing: l }) => seriesFor(series, warmKeyFor(l, warm) ?? l.warm_material ?? l.subtype)?.id).filter(Boolean))];
+      let priceIndex = [];
+      if (ids.length) {
+        const pi = await db.from('price_index').select('series_id, period, value').in('series_id', ids)
+          .order('period', { ascending: false }).limit(24 * ids.length);
+        if (pi.error) return pgError(pi.error);
+        priceIndex = pi.data ?? [];
+      }
       const results = ranked.map(({ listing: l, score, reasons, miles }) => {
-        const insight = priceInsight(l, { series, priceIndex, comparables: listings, now: at });
+        const insight = priceInsight(l, { warm, series, priceIndex, comparables: listings, now: at });
         const take = need.qty_max != null ? Math.min(Number(l.quantity), Number(need.qty_max)) : Number(l.quantity);
         return {
           listing_id: l.id,
@@ -100,7 +100,7 @@ export function makeMatch({ guard, loadData = loadStaticData, now = () => new Da
           distance_mi: miles,
           score,
           reasons,
-          price_insight: { label: insight.label, ppi_change_pct: insight.ppiChangePct },
+          price_insight: { label: insight.label, ppi_change_pct: insight.ppiChangePct, ppi_match: insight.ppiMatch }, // ppi_match: 'close' or 'proxy' (a related commodity)
           // The listing's own material, for the quantity this buyer would take. An estimate (EPA WARM v16).
           co2e_avoided_t: co2eAvoided(l, warm, { quantity: take }),
         };

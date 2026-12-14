@@ -24,6 +24,11 @@
 [functions.agent-approve]
   included_files = [".claude/agents/**", "knowledge/**", "netlify/functions/_generated/**"]
 
+# match loads data/*.json at runtime (dynamic import with JSON attributes). Ship them with the function in case
+# the bundler does not trace the dynamic imports (unverified; included_files is the documented fallback).
+[functions.match]
+  included_files = ["data/**"]
+
 # No schedule for refresh-prices: the super admin runs it from the Agents page (decision 0014 section 8).
 
 # Order matters: first match wins. API paths never fall through to the SPA.

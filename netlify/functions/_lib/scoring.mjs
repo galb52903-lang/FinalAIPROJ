@@ -79,14 +79,13 @@ export function trendFromRows(rows, seriesId) {
   return { changePct: ppiChangePct(latest.value, prior.value), latestPeriod: latest.period, basePeriod: base };
 }
 
-/** data/bls-series.json maps a category to a series id. Accepts { series: {cat: id} }, { cat: id } or { cat: {series_id} }. UNVERIFIED shape: the file is Remy's. */
-export function seriesIdFor(mapping, category) {
-  if (!mapping || !category) return null;
-  const root = mapping.series ?? mapping.categories ?? mapping;
-  let v = root[category];
-  if (Array.isArray(v)) v = v[0];
-  if (v && typeof v === 'object') v = v.series_id ?? v.id;
-  return typeof v === 'string' && v ? v : null;
+/** data/bls-series.json: { materials: { "<WARM material>": { series_id: string|null, match: 'close'|'proxy'|null } } }. Returns { id, match } or null. */
+export function seriesFor(mapping, materialName) {
+  const v = norm(materialName);
+  if (!v || !mapping || !mapping.materials) return null;
+  const key = Object.keys(mapping.materials).find((k) => k.toLowerCase() === v);
+  const row = key ? mapping.materials[key] : null;
+  return row && typeof row.series_id === 'string' && row.series_id ? { id: row.series_id, match: row.match ?? null } : null;
 }
 
 /** 'below' | 'typical' | 'above', or null when there are fewer than 5 comparable prices. */
@@ -123,16 +122,19 @@ export function comparablePrices(listing, candidates, now = new Date()) {
 }
 
 /**
- * data = { series: <bls-series mapping>, priceIndex: <price_index rows>, comparables: <nearby listing rows>, now? }.
- * Returns { label: 'below'|'typical'|'above'|null, ppiChangePct: number|null, comparableCount }.
+ * data = { warm: <WARM factors>, series: <bls-series mapping>, priceIndex: <price_index rows>, comparables: <nearby listing rows>, now? }.
+ * The trend is for the listing's own WARM material. ppiMatch says whether the series is 'close' to it or only a 'proxy' (a related commodity).
+ * Returns { label: 'below'|'typical'|'above'|null, ppiChangePct: number|null, ppiMatch, comparableCount }.
  */
 export function priceInsight(listing, data = {}) {
   const prices = comparablePrices(listing, data.comparables, data.now);
-  const id = seriesIdFor(data.series, listing?.category);
-  const trend = id ? trendFromRows(data.priceIndex, id) : null;
+  const name = warmKeyFor(listing, data.warm) ?? listing?.warm_material ?? listing?.subtype;
+  const s = seriesFor(data.series, name);
+  const trend = s ? trendFromRows(data.priceIndex, s.id) : null;
   return {
     label: priceLabel(listing?.price, prices),
     ppiChangePct: trend ? trend.changePct : null,
+    ppiMatch: trend ? s.match : null,
     comparableCount: prices.length,
   };
 }

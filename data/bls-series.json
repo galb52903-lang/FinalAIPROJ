@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "retrieved": "2026-12-14",
+  "source": "Series titles: FRED series pages (https://fred.stlouisfed.org/series/<ID>), which mirror the BLS Producer Price Index. Release: https://www.bls.gov/ppi/",
+  "titles_status": "Confirmed from FRED on 2026-12-14. Not yet confirmed from the BLS v2 catalog, which needs BLS_API_KEY (decision 0013). The v1 API returns no titles.",
+  "units": "PPI index points (base set per series). A trend, never a dollar price.",
+  "match_legend": {
+    "close": "The series covers the same product family as the WARM material.",
+    "proxy": "A related commodity. Use only as an indication of direction."
+  },
+  "series": {
+    "WPU1012": {
+      "title": "Producer Price Index by Commodity: Metals and Metal Products: Iron and Steel Scrap",
+      "title_source": "https://fred.stlouisfed.org/series/WPU1012",
+      "bls_v1_checked": "2026-12-14 (knowledge/api-integration-expert/docs/bls-ppi.md)"
+    },
+    "WPU1017": {
+      "title": "Producer Price Index by Commodity: Metals and Metal Products: Steel Mill Products",
+      "title_source": "https://fred.stlouisfed.org/series/WPU1017",
+      "bls_v1_checked": null
+    },
+    "WPU1022": {
+      "title": "Producer Price Index by Commodity: Metals and Metal Products: Primary Nonferrous Metals",
+      "title_source": "https://fred.stlouisfed.org/series/WPU1022",
+      "bls_v1_checked": null
+    },
+    "WPU066": {
+      "title": "Producer Price Index by Commodity: Chemicals and Allied Products: Plastic Resins and Materials",
+      "title_source": "https://fred.stlouisfed.org/series/WPU066",
+      "bls_v1_checked": null
+    },
+    "WPU081": {
+      "title": "Producer Price Index by Commodity: Lumber and Wood Products: Lumber",
+      "title_source": "https://fred.stlouisfed.org/series/WPU081",
+      "bls_v1_checked": "2026-12-14 (knowledge/api-integration-expert/docs/bls-ppi.md)"
+    },
+    "WPU083": {
+      "title": "Producer Price Index by Commodity: Lumber and Wood Products: Plywood",
+      "title_source": "https://fred.stlouisfed.org/series/WPU083 (title seen as a related-series link)",
+      "bls_v1_checked": null
+    },
+    "WPU0912": {
+      "title": "Producer Price Index by Commodity: Pulp, Paper, and Allied Products: Recyclable Paper",
+      "title_source": "https://fred.stlouisfed.org/series/WPU0912",
+      "bls_v1_checked": "2026-12-14 (knowledge/api-integration-expert/docs/bls-ppi.md)"
+    },
+    "WPU133": {
+      "title": "Producer Price Index by Commodity: Nonmetallic Mineral Products: Concrete Products",
+      "title_source": "https://fred.stlouisfed.org/series/WPU133",
+      "bls_v1_checked": null
+    },
+    "WPU13420101": {
+      "title": "Producer Price Index by Commodity: Nonmetallic Mineral Products: Building or Common Brick",
+      "title_source": "https://fred.stlouisfed.org/series/WPU13420101",
+      "bls_v1_checked": null
+    },
+    "WPU13710102": {
+      "title": "Producer Price Index by Commodity: Nonmetallic Mineral Products: Gypsum Building Materials",
+      "title_source": "https://fred.stlouisfed.org/series/WPU13710102",
+      "bls_v1_checked": null
+    }
+  },
+  "materials": {
+    "Aluminum Ingot": { "series_id": "WPU1022", "match": "proxy" },
+    "Asphalt Shingles": { "series_id": null, "match": null, "note": "No series confirmed. WPU0661 does not exist." },
+    "Carpet": { "series_id": null, "match": null, "note": "No series confirmed." },
+    "Clay Bricks": { "series_id": "WPU13420101", "match": "close" },
+    "Concrete": { "series_id": "WPU133", "match": "close" },
+    "Copper Wire": { "series_id": "WPU1022", "match": "proxy" },
+    "Corrugated Containers": { "series_id": "WPU0912", "match": "proxy" },
+    "Dimensional Lumber": { "series_id": "WPU081", "match": "close" },
+    "Drywall": { "series_id": "WPU13710102", "match": "close" },
+    "Fiberglass Insulation": { "series_id": null, "match": null, "note": "No series confirmed." },
+    "Glass": { "series_id": null, "match": null, "note": "No series confirmed." },
+    "HDPE": { "series_id": "WPU066", "match": "proxy" },
+    "LDPE": { "series_id": "WPU066", "match": "proxy" },
+    "Medium-density Fiberboard": { "series_id": "WPU083", "match": "proxy" },
+    "Mixed Metals": { "series_id": "WPU1012", "match": "proxy" },
+    "Mixed Paper (general)": { "series_id": "WPU0912", "match": "close" },
+    "Mixed Plastics": { "series_id": "WPU066", "match": "proxy" },
+    "PET": { "series_id": "WPU066", "match": "proxy" },
+    "PP": { "series_id": "WPU066", "match": "proxy" },
+    "PVC": { "series_id": "WPU066", "match": "proxy" },
+    "Steel Cans": { "series_id": "WPU1017", "match": "proxy" },
+    "Structural Steel": { "series_id": "WPU1017", "match": "close" },
+    "Tires": { "series_id": null, "match": null, "note": "No series confirmed." },
+    "Vinyl Flooring": { "series_id": null, "match": null, "note": "No series confirmed." },
+    "Wood Flooring": { "series_id": "WPU081", "match": "proxy" }
+  }
+}
