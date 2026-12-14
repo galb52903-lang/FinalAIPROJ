@@ -26,7 +26,7 @@ description: "Write Supabase migrations, row level security policies, storage bu
 - **Storage:**
   - Bucket `listing-photos` is **private**. A public bucket exposes every file to anyone with its path.
   - The upload policy allows only the folder `<business_id>/<listing_id>/`, checked with `storage.foldername(name)`.
-  - Published photos are served with signed URLs that the **browser** creates, allowed by a select policy scoped to folders of `published` listings (no secret key exists; decision 0014, proposed).
+  - Published photos are served with signed URLs that the **browser** creates, allowed by a select policy scoped to folders of `published` listings (no secret key exists; decision 0014).
 - **The real migrations are in `supabase/migrations/`** and their tests in `tests/db/` (`bash tests/db/run-db-tests.sh`).
 - **Testing.** After every migration, run the Supabase security advisors and the RLS tests.
 

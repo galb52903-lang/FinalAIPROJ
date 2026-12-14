@@ -11,7 +11,7 @@ Status after step 11 (2026-12-14): **design, database and tests only. No app scr
 | Browser auth layer (example) | `knowledge/supabase-auth-engineer/examples/auth-client.mjs` | `node --test knowledge/supabase-auth-engineer/examples/*.test.mjs` |
 | Function guard and its real dependencies (example) | `knowledge/security-engineer/examples/auth-guard.mjs`, `knowledge/supabase-auth-engineer/examples/function-deps.mjs` | same |
 | Auth screens spec | `docs/auth-screens-spec.md` | Reviewed by Sable, Wren, Kit and Vera |
-| Decisions | `docs/decisions/0001`–`0013` accepted; `0014` proposed | – |
+| Decisions | `docs/decisions/0001`–`0014` accepted | – |
 
 ## Migrations (run each one, in this order, in the Supabase SQL Editor)
 
