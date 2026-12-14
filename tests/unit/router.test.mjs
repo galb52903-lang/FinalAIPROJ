@@ -113,3 +113,19 @@ test('a signed-in user with no business can reach /business and /account (no red
   }
   assert.equal(gateFor(at('/sell').route, ctx), 'need_business');   // and /sell is what gets redirected
 });
+
+test('linkTarget rejects a same-origin path that starts with //', () => {
+  const origin = 'https://circlo.test';
+  assert.equal(linkTarget('https://circlo.test//evil.test/x', origin), null);
+  assert.equal(linkTarget('//evil.test/x', origin), null);
+  assert.equal(linkTarget('/sell//x', origin), '/sell//x');   // only a leading // is dangerous
+});
+
+test('safeNext rejects // and dot segments anywhere', () => {
+  for (const bad of ['/a//b', '/sell?u=http://x', '/../etc', '/a/../b', '/a/./b', '/a/..', '/.', '/./x', '/a/..?x=1']) {
+    assert.equal(safeNext(bad), '/', bad);
+  }
+  for (const ok of ['/sell', '/listing/a.b', '/listing/1..2', '/sell?x=1&y=a.b', '/business?next=%2Fsell']) {
+    assert.equal(safeNext(ok), ok, ok);
+  }
+});

@@ -132,6 +132,10 @@ export function fakeGitHub({ files = {}, refUpdateStatus = 200, failOn = null, h
       if (!f) return res(404, {});
       return res(200, { type: 'file', sha: f.sha, encoding: 'base64', content: Buffer.from(f.content).toString('base64') });
     }
+    if (opts.method === 'GET' && p.startsWith('/git/blobs/')) {
+      const f = Object.values(files).find((x) => x.sha === p.slice('/git/blobs/'.length));
+      return f ? res(200, { encoding: 'base64', content: Buffer.from(f.content).toString('base64') }) : res(404, {});
+    }
     if (key === 'POST /git/blobs') return res(201, { sha: SHA(String((++blobN) % 10)) });
     if (key === 'POST /git/trees') return res(201, { sha: SHA('c') });
     if (key === 'POST /git/commits') return res(201, { sha: SHA('d') });

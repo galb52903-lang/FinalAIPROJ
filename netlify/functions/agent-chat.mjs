@@ -4,7 +4,7 @@
 // Request {agent, messages:[{role, content}] <= 40, <= 100 KB}. Response text/event-stream:
 //   event: text  {text}    event: done {stop_reason}    event: error {error, message}
 // Errors before the stream starts are JSON. Only text deltas are forwarded; the API key stays here.
-import { error, readJson, requireMethod, stream } from './_lib/http.mjs';
+import { error, pgError, readJson, requireMethod, stream } from './_lib/http.mjs';
 import { agentsLoader } from './_lib/agents-loader.mjs';
 import { requestSettings } from './_lib/models.mjs';
 import { anthropicClient, classifyClaudeError, systemBlocks, validateChatMessages } from './_lib/claude.mjs';
@@ -17,7 +17,8 @@ export const sseFrame = (event, data) => enc.encode(`event: ${event}\ndata: ${JS
 
 export function makeHandler({ guard, loader, claude, deadlineMs = DEADLINE_MS }) {
   return async function handler(req) {
-    const g = await guard(req, { role: 'super_admin', agent: true, usage: 'agent_chat', limit: DAILY_CHAT_LIMIT });
+    // Auth first; the daily counter is bumped only after the request is known to be valid (security review).
+    const g = await guard(req, { role: 'super_admin', agent: true });
     if (g.error) return g.error;
     const bad = requireMethod(req, 'POST');
     if (bad) return bad;
@@ -29,6 +30,9 @@ export function makeHandler({ guard, loader, claude, deadlineMs = DEADLINE_MS })
     if (!agent) return error(404, 'not_found', 'No agent with that name.');
     const v = validateChatMessages(r.body.messages);
     if (v.problem) return error(400, 'bad_request', v.problem);
+    const { data: count, error: bumpErr } = await g.supabase.rpc('bump_ai_usage', { p_kind: 'agent_chat' });
+    if (bumpErr) return bumpErr.code ? pgError(bumpErr) : error(503, 'unavailable', 'We can’t check your usage right now. Try again in a moment.');
+    if (count > DAILY_CHAT_LIMIT) return error(429, 'rate_limited', `You’ve reached today’s limit (${DAILY_CHAT_LIMIT}). Try again tomorrow.`);
 
     const { betas, ...settings } = requestSettings(agent.model_id, 'chat');
     const abort = new AbortController();

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSseFrames, streamChat, stopNotice } from '../../public/js/agents/sse.js';
 import { parseMarkdown, parseInline } from '../../public/js/agents/chat.js';
-import { parseDiff, countsText } from '../../public/js/agents/diff-view.js';
+import { parseDiff, countsText, revealInvisible } from '../../public/js/agents/diff-view.js';
 import { makeProposals, statusView, actionsFor, friendlyDbError, POLL_MS } from '../../public/js/agents/proposals.js';
 import { refreshMessage, refreshErrorMessage } from '../../public/js/pages/agents.js';
 import { unifiedDiff } from '../../netlify/functions/_lib/diff.mjs';
@@ -68,6 +68,8 @@ test('parseDiff reads the server diff: summary, files, counts, line kinds', () =
   assert.deepEqual(d.files[0].lines.map((l) => l.kind), ['hunk', 'ctx', 'del', 'add']);
   assert.equal(d.files[0].lines[3].text, 'z');
   assert.equal(countsText(d.files[0]), '1 added, 1 removed');
+  assert.equal(revealInvisible('if (a\u202E) {\u200B}\uFEFF'), 'if (a\u27E6U+202E\u27E7) {\u27E6U+200B\u27E7}\u27E6U+FEFF\u27E7');
+  assert.equal(revealInvisible('plain'), 'plain');
 });
 
 test('proposal states: approved means Not committed and offers Reject, not Approve', () => {
@@ -108,9 +110,12 @@ test('Refresh prices: success copy, missing series, cooldown and quota 429s mapp
   assert.equal(refreshMessage({ rows_upserted: 120, series_count: 6, fetched_at: '2026-12-14T10:00:00Z', missing_series: [] }, now),
     'Prices updated. 120 new rows for 6 price series, as of Dec 14. BLS figures are preliminary.');
   assert.match(refreshMessage({ rows_upserted: 100, series_count: 6, missing_series: ['WPU101'] }, now), /No data came back for: WPU101\.$/);
-  const cooldown = { status: 429, code: 'rate_limited', message: 'Prices were refreshed at 2026-12-14T10:00:00.000Z. You can refresh again 12 hours after that.' };
-  assert.equal(refreshErrorMessage(cooldown, Date.parse('2026-12-14T15:00:00Z')), 'Not refreshed: You can refresh prices again in about 7 hours.');
-  assert.equal(refreshErrorMessage(cooldown, Date.parse('2026-12-14T21:59:00Z')), 'Not refreshed: You can refresh prices again in about 1 hour.');
+  const cooldown = (retry_after_s) => ({ status: 429, code: 'cooldown', message: 'server text', body: { error: 'cooldown', message: 'server text', retry_after_s } });
+  assert.equal(refreshErrorMessage(cooldown(7 * 3600 - 60)), 'Not refreshed: You can refresh prices again in about 7 hours.');
+  assert.equal(refreshErrorMessage(cooldown(60)), 'Not refreshed: You can refresh prices again in about 1 hour.');
+  assert.equal(refreshErrorMessage(cooldown(undefined)), 'Not refreshed: You can refresh prices again in about 12 hours.');
+  // The message text is no longer parsed: a timestamp in a rate_limited message means nothing.
+  assert.match(refreshErrorMessage({ status: 429, code: 'rate_limited', message: 'refreshed at 2026-12-14T10:00:00.000Z' }), /BLS limit/);
   assert.equal(refreshErrorMessage({ status: 429, code: 'rate_limited', message: 'The BLS daily request limit is used up. Prices stay as of the last refresh.' }),
     'Not refreshed: Today\u2019s BLS limit is used up. Try again tomorrow.');
   assert.match(refreshErrorMessage({ status: 502, message: 'BLS returned no values' }), /^Not refreshed: The BLS service/);

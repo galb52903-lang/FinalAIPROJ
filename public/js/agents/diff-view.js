@@ -24,6 +24,10 @@ export function parseDiff(text) {
 /** "3 added, 1 removed" for screen readers. */
 export const countsText = (f) => `${f.added} added, ${f.removed} removed`;
 
+// Invisible and bidi control characters become a visible marker, e.g. ⟦U+202E⟧ (Trojan Source).
+const INVISIBLE_G = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u2028\u2029\uFEFF]/g;
+export const revealInvisible = (text) => String(text).replace(INVISIBLE_G, (c) => `\u27E6U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}\u27E7`);
+
 const SIGN = { add: '+', del: '-', ctx: ' ', hunk: '' };
 const SR = { add: 'Added: ', del: 'Removed: ' };
 
@@ -38,12 +42,12 @@ export function renderDiff(text) {
     for (const l of f.lines) {
       const row = h('span', { class: `diff__line diff__line--${l.kind}` });
       if (SR[l.kind]) row.append(h('span', { class: 'visually-hidden' }, SR[l.kind]));
-      row.append(h('span', { class: 'diff__sign', 'aria-hidden': 'true' }, SIGN[l.kind]), l.text, '\n');
+      row.append(h('span', { class: 'diff__sign', 'aria-hidden': 'true' }, SIGN[l.kind]), revealInvisible(l.text), '\n');
       rows.append(row);
     }
     root.append(h('details', { class: 'diff__file', open: true },
       h('summary', { class: 'diff__file-head' },
-        h('span', { class: 'diff__path' }, f.path),
+        h('span', { class: 'diff__path' }, revealInvisible(f.path)),
         h('span', { class: 'diff__counts' },
           f.isNew ? 'New file ' : null,
           h('span', { 'aria-hidden': 'true' }, `+${f.added} \u2212${f.removed}`),

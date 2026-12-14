@@ -14,7 +14,7 @@ import { APPROVALS_LIMIT } from '../../netlify/functions/agents.mjs';
 
 test('allow-list: decision 0007/0011 paths are writable', () => {
   for (const p of ['public/index.html', 'public/js/app.js', 'public/css/pages/agents.css', 'docs/notes.md', 'knowledge/qa-engineer/README.md',
-    'data/match-weights.json', 'tests/unit/x.test.mjs', 'public/js/sw.js', 'public/sw.json']) assert.ok(isWritablePath(p), p);
+    'data/match-weights.json', 'tests/fixtures/x.json', 'tests/README.md', 'knowledge/a/notes.md', 'public/js/sw.js', 'public/sw.json']) assert.ok(isWritablePath(p), p);
 });
 
 test('allow-list: denied paths (0007, 0011, security review: public/_* and public/vendor/**)', () => {
@@ -24,6 +24,8 @@ test('allow-list: denied paths (0007, 0011, security review: public/_* and publi
     '.github/workflows/ci.yml', '.claude/agents/x.md', 'supabase/migrations/1.sql', 'package.json', 'package-lock.json', 'scripts/build.mjs',
     'docs/../netlify.toml', '../x', '/etc/passwd', 'docs//x.md', 'docs/./x.md', 'docs\\x.md', 'data/sub/x.json', 'data/x.txt', 'docs/.env', 'public/.well-known/x',
     'docs/x/_redirects', 'tests/fixtures/id_rsa', 'knowledge/a/server.pem', 'docs/credentials.json', 'tests/.npmrc', 'public/secrets.js', 'docs/a\u0000b.md',
+    'public/sw2.js', 'public/app.mjs', 'public/worker.js', 'tests/unit/x.test.mjs', 'tests/e2e/a.spec.js', 'tests/x.cjs', 'knowledge/a/examples/x.mjs', 'knowledge/a/b.js',
+    'docs/a\u202Eb.md', 'docs/\u200Bx.md',
     '', null, 42, `docs/${'a'.repeat(250)}.md`,
   ]) assert.equal(isWritablePath(p), false, String(p));
 });
@@ -43,6 +45,9 @@ test('checkFiles: limits, duplicates, binary, base_sha shape', () => {
   assert.match(checkFiles([{ path: 'docs/a.md', content: 'a\u0000' }]).join(), /binary/);
   assert.match(checkFiles([{ path: 'docs/a.md', content: 'a', base_sha: 'main' }]).join(), /base_sha/);
   assert.match(checkFiles([{ path: 'docs/a.md', content: 7 }]).join(), /bad entry/);
+  for (const ch of ['\u202A', '\u202E', '\u2066', '\u2069', '\u200B', '\u200F', '\u2028', '\u2029', '\uFEFF']) {
+    assert.deepEqual(checkFiles([{ path: 'docs/a.md', content: `ok${ch}ok` }]), ['invisible or bidi control character: docs/a.md'], ch.codePointAt(0).toString(16));
+  }
 });
 
 test('models: aliases map to API IDs in one place; inherit and unknown use the default', () => {
@@ -83,6 +88,7 @@ test('chat transcript validation and proposal validation', () => {
   assert.ok(validateProposal({ summary: 'x', files: [{ path: 'docs/a.md', content: 'y' }] }).value);
   assert.ok(validateProposal({ summary: 'x', files: [{ path: 'docs/a.md', content: 'y' }], commit: true }).problems);
   assert.ok(validateProposal('{"summary":"x"}').problems);
+  assert.equal(validateProposal({ summary: 'a\n\nCo-Authored-By: x\r\n\t b\u2028c', files: [{ path: 'docs/a.md', content: 'y' }] }).value.summary, 'a Co-Authored-By: x b c');
 });
 
 test('tool schemas are strict with additionalProperties false at every level', () => {

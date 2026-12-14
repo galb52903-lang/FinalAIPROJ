@@ -1,7 +1,7 @@
 // Listing detail (Wren). Public. Photos by signed URL, price insight, CO2e avoided, verified badge,
 // Message supplier, Report. Own listings show their review status instead of Message.
 import { h, clear, button, banner, loadingState, errorState, emptyState, badge, hazardBadge, verifiedBadge, categoryBadge, listGroup, listRow, showToast, icon } from '../ui/components.js';
-import { qty, money, miles, relativeTime, shortDate, categoryLabel, conditionLabel, statusInfo, photoAlt, dataErrorMessage, isOfflineError, COPY } from '../ui/format.js';
+import { qty, money, miles, relativeTime, shortDate, categoryLabel, conditionLabel, statusInfo, safeMailto, safeTel, photoAlt, dataErrorMessage, isOfflineError, COPY } from '../ui/format.js';
 import { requireSignIn, insightBlock, co2eBlock, loadPlace, failureView } from '../ui/marketplace.js';
 import { getListing, photoUrls, searchListings } from '../data/listings.js';
 import { getContacts } from '../data/business.js';
@@ -123,8 +123,8 @@ export default async function render(root, { params, query = {}, profile: initia
         const c = await getContacts(listing.business_id);
         if (c && (c.email || c.phone)) {
           contactSlot.append(listGroup([
-            c.email ? listRow({ title: 'Email', trailing: h('a', { href: `mailto:${c.email}` }, c.email) }) : null,
-            c.phone ? listRow({ title: 'Phone', trailing: h('a', { href: `tel:${c.phone.replace(/[^0-9+]/g, '')}` }, c.phone) }) : null,
+            c.email ? listRow({ title: 'Email', trailing: safeMailto(c.email) ? h('a', { href: safeMailto(c.email) }, c.email) : c.email }) : null,
+            c.phone ? listRow({ title: 'Phone', trailing: safeTel(c.phone) ? h('a', { href: safeTel(c.phone) }, c.phone) : c.phone }) : null,
           ].filter(Boolean)));
         } else contactSlot.append(h('p', { class: 'text-secondary' }, 'This business hasn’t added contact details. Send a message instead.'));
       } catch (err) { contactSlot.append(h('p', { class: 'text-secondary' }, isOfflineError(err) ? COPY.offline : 'Contact details didn’t load.')); }

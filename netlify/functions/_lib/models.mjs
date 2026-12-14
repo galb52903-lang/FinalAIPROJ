@@ -12,6 +12,8 @@ const KNOWN_IDS = new Set(Object.values(MODEL_IDS));
 
 // Server-side refusal fallbacks (beta). "default" routes by refusal category, so no model list to maintain.
 // Not offered for Haiku 5.5 (no server-side fallback for it).
+// Beta name from the bundled claude-api skill; confirmed in the installed SDK's types
+// (node_modules/@anthropic-ai/sdk/resources/beta/messages/messages.d.mts, @anthropic-ai/sdk 1.20.0).
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 const FALLBACK_MODELS = new Set(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2']);
 

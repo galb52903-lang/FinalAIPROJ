@@ -7,10 +7,15 @@
 //    Any file changed on main since the proposal, or main moving during the commit -> 409 main_moved.
 // 5. rpc record_agent_commit. Any failure after step 3 leaves the row 'approved': the UI shows
 //    "Not committed" and offers Reject (architecture plan, risk table). No automatic retry.
+// Diff check (security review): before approving, the diff is rebuilt from the stored files and each
+// base_sha blob (GitHub reads only) and must equal the stored diff the admin reviewed; after approving,
+// the files the RPC returns must equal those checked files. Otherwise 409 diff_mismatch, nothing written.
 import { error, json, pgError, readJson, requireMethod } from './_lib/http.mjs';
 import { checkFiles } from './_lib/allowlist.mjs';
 import { githubConfig, makeGitHub } from './_lib/github.mjs';
+import { diffBody, stripSummary } from './_lib/diff.mjs';
 
+const APPROVALS_LIMIT = 12; // decision 0012
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const NOT_COMMITTED = 'Not committed.';
 
@@ -35,7 +40,7 @@ export function makeHandler({ guard, github, env = process.env, log = console })
     const db = g.supabase;
 
     const { data: row, error: readErr } = await db.from('agent_proposals')
-      .select('id, agent, request, status, files, commit_sha').eq('id', id).maybeSingle();
+      .select('id, agent, request, status, files, diff, commit_sha').eq('id', id).maybeSingle();
     if (readErr) return pgError(readErr);
     if (!row) return error(404, 'not_found', 'No such proposal.');
     const used = async () => {
@@ -51,14 +56,29 @@ export function makeHandler({ guard, github, env = process.env, log = console })
     const conf = githubConfig(env);
     if (!conf) return error(503, 'unavailable', 'GitHub is not configured, so nothing can be committed.');
 
+    // Cheap early answer at the monthly limit (the RPC below still enforces it under a lock).
+    const usedNow = await used();
+    if (usedNow !== null && usedNow >= APPROVALS_LIMIT) return error(429, 'rate_limited', `You’ve used all ${APPROVALS_LIMIT} approvals this month.`);
+    const gh = github(conf);
+    try {
+      const olds = [];
+      for (const f of row.files) olds.push(f.base_sha ? await gh.blobText(f.base_sha) : null);
+      if (diffBody(row.files, olds) !== stripSummary(row.diff)) {
+        return error(409, 'diff_mismatch', 'The stored changes do not match the files to commit. Nothing was approved. Reject it.');
+      }
+    } catch {
+      return error(502, 'upstream_error', 'GitHub is not responding, so the changes could not be checked. Nothing was approved.');
+    }
+
     const { data: files, error: apprErr } = await db.rpc('approve_agent_proposal', { p_id: id });
     if (apprErr) return pgError(apprErr); // 54000 -> 429 monthly limit; P0002 -> 409 not ready (double click)
     const post = checkFiles(files);
     if (post.length) return error(400, 'path_not_allowed', `${NOT_COMMITTED} ${post.join('; ')}. Reject it.`);
+    if (JSON.stringify(files) !== JSON.stringify(row.files)) return error(409, 'diff_mismatch', `${NOT_COMMITTED} The files changed after review. Reject it.`);
 
     let result;
     try {
-      result = await github(conf).commitFiles({ files, message: commitMessage({ agent: row.agent, request: row.request, id, userId: g.user.id }) });
+      result = await gh.commitFiles({ files, message: commitMessage({ agent: row.agent, request: row.request, id, userId: g.user.id }) });
     } catch (err) {
       log.error?.(`agent-approve ${id}: GitHub ${err?.status ?? 'error'}`);
       return error(502, 'upstream_error', `${NOT_COMMITTED} GitHub did not accept the commit. Reject it and propose again.`);

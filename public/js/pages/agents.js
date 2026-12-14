@@ -258,23 +258,19 @@ export function refreshMessage(r = {}, now = new Date()) {
   return missing.length ? `${base} No data came back for: ${missing.join(', ')}.` : base;
 }
 
-const COOLDOWN_HOURS = 12;
-
 /**
- * Error text, mapped by error code; the server's own text is never shown. Both 429s use the code
- * rate_limited today: the 12-hour cooldown message carries the last refresh time (ISO), the BLS quota
- * one does not, so that is how they are told apart (handoff to Remy: a distinct code would be better).
+ * Error text, mapped by error code; the server's own text is never shown.
+ *   cooldown      429 {error:'cooldown', retry_after_s}: the 12-hour wait between refreshes
+ *   rate_limited  429: the BLS daily quota is used up
  */
-export function refreshErrorMessage(err, now = Date.now()) {
+export function refreshErrorMessage(err) {
   if (err?.code === 'offline') return err.message;
-  if (err?.status === 429) {
-    const iso = /\d{4}-\d{2}-\d{2}T[\d:.]+Z/.exec(String(err.body?.message ?? err.message ?? ''));
-    if (iso) {
-      const hours = Math.max(1, Math.ceil((Date.parse(iso[0]) + COOLDOWN_HOURS * 3600_000 - now) / 3600_000));
-      return `Not refreshed: You can refresh prices again in about ${hours} ${hours === 1 ? 'hour' : 'hours'}.`;
-    }
-    return 'Not refreshed: Today\u2019s BLS limit is used up. Try again tomorrow.';
+  if (err?.code === 'cooldown') {
+    const secs = Number(err.body?.retry_after_s);
+    const hours = Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.ceil(secs / 3600)) : 12;
+    return `Not refreshed: You can refresh prices again in about ${hours} ${hours === 1 ? 'hour' : 'hours'}.`;
   }
+  if (err?.code === 'rate_limited' || err?.status === 429) return 'Not refreshed: Today\u2019s BLS limit is used up. Try again tomorrow.';
   if (err?.status === 502) return 'Not refreshed: The BLS service isn\u2019t responding. Try again later.';
   if (err?.status === 403) return 'Not refreshed: Only Circlo admins can refresh prices.';
   if (err?.status === 401) return 'Not refreshed: Your session ended. Log in again.';

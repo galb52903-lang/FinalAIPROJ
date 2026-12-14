@@ -14,6 +14,8 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 // Same-site paths only; never "//evil.example" or "/\evil" (open redirect). /auth/* would loop back here.
 export function safeNext(next) {
   if (typeof next !== 'string' || !/^\/(?![/\\])[\w\-./?=&%]*$/.test(next)) return '/';
+  // "//" or a "." / ".." segment can resolve to //host (for example /.//evil.example), and pushState throws.
+  if (/\/\/|(^|\/)\.\.?(\/|$|[?#])/.test(next)) return '/';
   return next.startsWith('/auth/') ? '/' : next;
 }
 

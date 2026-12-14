@@ -68,6 +68,13 @@ export function makeGitHub({ repo, token, fetchImpl = fetch }) {
     return { exists: true, sha: r.sha, content: text, truncated: buf.length > MAX_READ_BYTES };
   }
 
+  /** UTF-8 text of a blob by SHA (Git Data API). */
+  async function blobText(sha) {
+    if (!SHA_RE.test(sha ?? '')) throw new GitHubError('bad blob sha', 400);
+    const r = await gh('GET', `/git/blobs/${sha}`);
+    return Buffer.from(r.content || '', r.encoding === 'base64' ? 'base64' : 'utf8').toString('utf8');
+  }
+
   /** Paths of every blob in the tree (may be truncated by GitHub for very large repositories). */
   async function listPaths(tree) {
     const r = await gh('GET', `/git/trees/${tree}?recursive=1`);
@@ -106,5 +113,5 @@ export function makeGitHub({ repo, token, fetchImpl = fetch }) {
     return { status: 'committed', commit: commit.sha };
   }
 
-  return { head, blobSha, readFile, listPaths, commitFiles };
+  return { head, blobSha, blobText, readFile, listPaths, commitFiles };
 }

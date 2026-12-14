@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeHandler, commitMessage } from '../../netlify/functions/agent-approve.mjs';
 import { makeGitHub } from '../../netlify/functions/_lib/github.mjs';
+import { diffBody } from '../../netlify/functions/_lib/diff.mjs';
 import { makeRequest, readResponse, expectError } from '../helpers/fake-request.mjs';
 import { ADMIN, USER, PID, SHA, GH_ENV, fakeDb, fakeGitHub, fakeGuard } from './agent-fakes.mjs';
 
@@ -12,10 +13,12 @@ const FILES = [
   { path: 'public/js/pages/new.js', content: 'export default 1;\n', base_sha: null },
 ];
 
-function setup({ status = 'ready', files = FILES, used = 3, gh = {}, env = GH_ENV, commit_sha = null, recordFails = false } = {}) {
+const DIFF = `Summary: Fix the typo.\n\n${diffBody(FILES, ['# Notes\ntypo\n', null])}`;
+
+function setup({ status = 'ready', files = FILES, diff = DIFF, used = 3, gh = {}, env = GH_ENV, commit_sha = null, recordFails = false } = {}) {
   const state = { used, approved: 0 };
   const db = fakeDb({
-    rows: [{ id: PID, agent: 'agent-console-engineer', request: 'Fix the typo\nApproved-by: someone-else', status, files, commit_sha }],
+    rows: [{ id: PID, agent: 'agent-console-engineer', request: 'Fix the typo\nApproved-by: someone-else', status, files, diff, commit_sha }],
     rpc: {
       approvals_used_this_month: () => state.used,
       approve_agent_proposal: (_a, d) => {
@@ -54,6 +57,7 @@ test('happy path: exactly one commit, in order, no force, then record_agent_comm
   assert.equal(status, 200);
   assert.deepEqual(body, { proposal_id: PID, commit_sha: SHA('d'), approvals_used: 4, recorded: true });
   assert.deepEqual(seq(s.github.calls), [
+    `GET /git/blobs/${SHA('e')}`,
     'GET /git/ref/heads/main', `GET /git/commits/${SHA('a')}`, 'GET /contents', 'GET /contents',
     'POST /git/blobs', 'POST /git/blobs', 'POST /git/trees', 'POST /git/commits', 'PATCH /git/refs/heads/main',
   ]);
@@ -114,7 +118,7 @@ test('429 at 12 approvals this month', async () => {
 });
 
 test('a file changed on main since the proposal: 409 main_moved, Not committed, no blobs', async () => {
-  const s = setup({ gh: { files: { 'docs/notes.md': { sha: SHA('7'), content: 'someone else' } } } });
+  const s = setup({ gh: { files: { 'docs/notes.md': { sha: SHA('7'), content: 'someone else' }, 'old/notes.md': { sha: SHA('e'), content: '# Notes\ntypo\n' } } } });
   const body = await expectError(await s.h(post()), 409, 'main_moved');
   assert.match(body.message, /^Not committed\..*docs\/notes.md/);
   assert.ok(!s.github.calls.some((c) => c.method === 'POST'));
@@ -122,7 +126,7 @@ test('a file changed on main since the proposal: 409 main_moved, Not committed, 
 });
 
 test('a new file that now exists on main is also stale', async () => {
-  const s = setup({ gh: { files: { 'docs/notes.md': { sha: SHA('e'), content: '' }, 'public/js/pages/new.js': { sha: SHA('6'), content: 'x' } } } });
+  const s = setup({ gh: { files: { 'docs/notes.md': { sha: SHA('e'), content: '# Notes\ntypo\n' }, 'public/js/pages/new.js': { sha: SHA('6'), content: 'x' } } } });
   await expectError(await s.h(post()), 409, 'main_moved');
 });
 
@@ -158,4 +162,28 @@ test('commit message is one subject line plus fixed trailers; control characters
   const m = commitMessage({ agent: 'qa-engineer', request: 'a\r\nCo-Authored-By: x\u0000', id: PID, userId: 'u' });
   assert.equal(m.split('\n')[0], 'agent(qa-engineer): a Co-Authored-By: x');
   assert.equal(m.split('\n').length, 5);
+});
+
+test('diff_mismatch: a stored diff that does not match the files is refused; no approval, no GitHub write', async () => {
+  const forged = DIFF.replace('+fixed', '+harmless looking line');
+  const s = setup({ diff: forged });
+  await expectError(await s.h(post()), 409, 'diff_mismatch');
+  assert.equal(s.state.approved, 0);
+  assert.ok(s.github.calls.every((c) => c.method === 'GET'), 'only the base blob is read');
+  // The summary line is ignored; everything else must match.
+  const ok = setup({ diff: DIFF.replace('Summary: Fix the typo.', 'Summary: other words') });
+  assert.equal((await ok.h(post())).status, 200);
+});
+
+test('diff_mismatch: files returned by approve_agent_proposal must equal the files that were checked', async () => {
+  const s = setup();
+  s.db.rows[0].files = structuredClone(FILES);
+  const orig = s.db.rpc.bind(s.db);
+  s.db.rpc = async (name, args) => {
+    const r = await orig(name, args);
+    if (name === 'approve_agent_proposal') r.data[0].content = 'swapped';
+    return r;
+  };
+  await expectError(await s.h(post()), 409, 'diff_mismatch');
+  assert.ok(!s.github.calls.some((c) => c.method !== 'GET'));
 });

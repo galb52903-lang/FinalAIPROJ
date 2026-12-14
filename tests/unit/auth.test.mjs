@@ -14,7 +14,7 @@ const mk = (opts = {}, clientOpts = {}) => {
 
 test('safeNext allows same-site paths only', () => {
   assert.equal(safeNext('/listing/abc?x=1'), '/listing/abc?x=1');
-  for (const bad of ['//evil.test', '/\\evil', 'https://evil.test', 'javascript:alert(1)', '/auth/confirm', null, 42]) assert.equal(safeNext(bad), '/');
+  for (const bad of ['//evil.test', '/\\evil', 'https://evil.test', 'javascript:alert(1)', '/auth/confirm', '/.//evil.example', '/..//evil.example', '/a/../b', '/./x', '/x/..', null, 42]) assert.equal(safeNext(bad), '/');
 });
 
 test('password rule: 10+ chars with letters and digits', () => {

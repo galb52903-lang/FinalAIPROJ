@@ -457,3 +457,21 @@ export function normalizePlace(text) {
   const t = String(text ?? '').trim().replace(/\s+/g, ' ');
   return t.length >= 2 && t.length <= 100 ? t : null;
 }
+
+// ---------- contact links (database text must never shape a link) ----------
+
+/** "mailto:" link for a plain address, or null (show it as text). Refuses ? & < > and anything not shaped like name@host.tld. */
+export function safeMailto(email) {
+  const e = String(email ?? '').trim();
+  if (!e || e.length > 254 || /[?&<>\s,;"'#%\\]/.test(e)) return null;
+  if (!/^[^@]+@[^@]+\.[^@]+$/.test(e)) return null;
+  return `mailto:${encodeURI(e)}`;
+}
+
+/** "tel:" link, only when the text is digits, spaces and + ( ) . - (7 to 25 characters); otherwise null. */
+export function safeTel(phone) {
+  const p = String(phone ?? '').trim();
+  if (!/^[0-9 +().-]{7,25}$/.test(p)) return null;
+  const digits = p.replace(/[^0-9+]/g, '');
+  return digits.replace(/\d/g, '').length > 1 || /\+/.test(digits.slice(1)) ? null : `tel:${digits}`;
+}

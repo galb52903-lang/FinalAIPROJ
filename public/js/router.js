@@ -56,6 +56,7 @@ export function matchRoute(compiled, pathname) {
 export function safeNext(next, fallback = '/') {
   if (typeof next !== 'string' || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return fallback;
   if (/[\u0000-\u001f]/.test(next)) return fallback;
+  if (/\/\/|(^|\/)\.\.?(\/|$|[?#])/.test(next)) return fallback;   // no '//' and no '.' or '..' segments
   return next;
 }
 
@@ -77,6 +78,7 @@ export function linkTarget(href, origin, basePath = '/') {
   let url;
   try { url = new URL(href, origin + basePath); } catch { return null; }
   if (url.origin !== origin) return null;
+  if (url.pathname.startsWith('//')) return null;   // would parse as a protocol-relative URL in pushState
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/.netlify/')) return null;
   if (FILE_EXT.test(url.pathname)) return null;
   return url.pathname + url.search + url.hash;

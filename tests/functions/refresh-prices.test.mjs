@@ -262,3 +262,25 @@ test('a network timeout to BLS is 502', async () => {
   });
   assert.equal((await handler(post())).status, 502);
 });
+
+test('no Authorization header: 401 from the guard, and BLS is not called', async () => {
+  const guard = async (req) => {
+    if (!req.headers.get('authorization')) return { error: json({ error: 'unauthenticated', message: 'Sign in to continue.' }, 401) };
+    return { user: { id: 'admin', role: 'super_admin' }, supabase: fakeSupabase() };
+  };
+  const handler = makeRefreshPrices({ guard, fetchImpl: async () => assert.fail('no BLS call'), now: () => NOW });
+  const r = await handler(post());
+  assert.equal(r.status, 401);
+  assert.equal((await r.json()).error, 'unauthenticated');
+});
+
+test('a bad token: 401 from the guard, and BLS is not called', async () => {
+  const guard = async (req) => {
+    if (req.headers.get('authorization') !== 'Bearer good-token') return { error: json({ error: 'unauthenticated', message: 'Session expired, sign in again.' }, 401) };
+    return { user: { id: 'admin', role: 'super_admin' }, supabase: fakeSupabase() };
+  };
+  const handler = makeRefreshPrices({ guard, fetchImpl: async () => assert.fail('no BLS call'), now: () => NOW });
+  const bad = new Request('https://x.test/api/refresh-prices', { method: 'POST', headers: { authorization: 'Bearer forged' } });
+  const r = await handler(bad);
+  assert.equal(r.status, 401);
+});

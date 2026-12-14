@@ -19,6 +19,10 @@ do $$ begin
     raise exception 'FAIL S7: the seed must not link profiles';
   end if;
   if (select count(*) from public.geocode_cache where label like '%(demo)') < 10 then raise exception 'FAIL S10: demo ZIPs missing in geocode_cache'; end if;
+  if exists (select 1 from public.business_contacts where business_id::text like 'de000000-%'
+              and email !~ '^[^@[:space:]?&<>]+@[^@[:space:]?&<>]+$') then
+    raise exception 'FAIL S12: a seeded contact email fails business_contacts_email_safe';
+  end if;
 end $$;
 set role anon; set request.jwt.claim.sub = ''; set request.jwt.claims = '{}';
 do $$ begin

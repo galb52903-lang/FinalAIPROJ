@@ -1,6 +1,6 @@
 # Circlo build plan: files, owners, contracts (step 12)
 
-Owner: software-architect (Theo). Status: plan for the build, 2026-12-14; **updated after waves 1-2 to match what was built** (wave 3 review, §9). Follows decisions 0001-0014; two proposed records: [0015](decisions/0015-build-time-config-and-headers.md) (build-time config and headers) and [0016](decisions/0016-agents-cannot-write-generated-or-vendored-public-files.md) (more `public/` paths denied to agents).
+Owner: software-architect (Theo). Status: plan for the build, 2026-12-14; **updated after waves 1-2 to match what was built** (wave 3 review, §9). Follows decisions 0001-0014; two proposed records: [0015](decisions/0015-build-time-config-and-headers.md) (build-time config and headers) and [0016](decisions/0016-agents-cannot-write-generated-or-vendored-public-files.md) (more paths denied to agents, and the accepted residual risk of `public/js/**` changes).
 **Rule: you write only the files your name is on.** Need a change in someone else's file? List it under Handoffs. Names below match the five migrations exactly.
 
 ## 1. Request paths and key choices
@@ -244,7 +244,8 @@ Also through the browser: rpc `delete_my_account`, rpc `my_listing_review_notes`
 | Two experts edit one file | The ownership table above; the reviewer rejects edits outside it |
 | An AI hazard verdict is lost (the RPC fails after Claude answers) | `identify-material` fails closed: no draft is returned without the flag |
 | Every identify call is charged, even a repeat | The daily cap (0006) bounds it; the 10-minute cache was dropped, because no table holds it |
-| Agents edit generated or vendored `public/` files | Proposed 0016 (enforced already in `_lib/allowlist.mjs`) |
+| Agents edit generated, vendored, control or locally-run files | Proposed 0016; Quinn is implementing the full deny list in `_lib/allowlist.mjs` |
+| An approved `public/js/**` change runs with the admin's session (residual, accepted in 0016) | Stored diff must match the committed files; bidi and invisible-character check; 12 approvals a month; CSP |
 
 ## 9. Wave 3 consistency review (2026-12-14)
 

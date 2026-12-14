@@ -9,7 +9,8 @@ import { ADMIN, USER, fakeClaude, fakeDb, fakeGuard, fakeLoader, textEvents } fr
 const hello = { agent: 'agent-console-engineer', messages: [{ role: 'user', content: 'Hi Quinn' }] };
 const setup = ({ script = [textEvents('Hel', 'lo')], env = {}, usage = {}, failWith, deadlineMs } = {}) => {
   const fc = fakeClaude(script, { failWith });
-  const h = makeHandler({ guard: fakeGuard(fakeDb(), { env, usage }), loader: fakeLoader(), claude: fc.claude, deadlineMs });
+  const db = fakeDb({ rpc: { bump_ai_usage: ({ p_kind }) => (usage[p_kind] = (usage[p_kind] ?? 0) + 1) } });
+  const h = makeHandler({ guard: fakeGuard(db, { env }), loader: fakeLoader(), claude: fc.claude, deadlineMs });
   return { h, fc, usage };
 };
 const post = (body, token = ADMIN) => makeRequest('/api/agent-chat', { token, body });
@@ -94,4 +95,13 @@ test('body over 100 KB is rejected', async () => {
   const big = { ...hello, messages: [{ role: 'user', content: 'x'.repeat(19000) }, { role: 'assistant', content: 'y'.repeat(19000) }, { role: 'user', content: 'z'.repeat(19000) }, { role: 'assistant', content: 'y'.repeat(19000) }, { role: 'user', content: 'z'.repeat(19000) }, { role: 'assistant', content: 'y'.repeat(19000) }] };
   big.messages.push({ role: 'user', content: 'q'.repeat(1000) });
   await expectError(await setup().h(post(big)), 400, 'bad_request');
+});
+
+test('invalid requests are not charged: the daily counter moves only for valid chats', async () => {
+  const { h, usage } = setup();
+  await h(post({ ...hello, agent: 'nobody' }));
+  await h(post({ ...hello, messages: [] }));
+  assert.equal(usage.agent_chat ?? 0, 0);
+  await (await h(post(hello))).text();
+  assert.equal(usage.agent_chat, 1);
 });

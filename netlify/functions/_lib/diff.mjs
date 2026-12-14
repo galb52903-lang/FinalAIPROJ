@@ -49,6 +49,18 @@ function editScript(a, b) {
   return [...head, ...mid, ...tail];
 }
 
+/** The diff body for a proposal: one section per file, in order. Shared by propose and approve so the
+ *  approve check can rebuild it byte for byte. olds[i] is the file on main (null = new file). */
+export function diffBody(files, olds) {
+  return files.map((f, i) => unifiedDiff(f.path, olds[i], f.content) || `(no change in ${f.path})\n`).join('\n');
+}
+
+/** Stored diff = "Summary: <one line>\n\n" + body. Returns the body. */
+export function stripSummary(diff) {
+  const s = String(diff ?? '');
+  return s.startsWith('Summary: ') ? s.slice(s.indexOf('\n') + 1).replace(/^\n/, '') : s;
+}
+
 /** unifiedDiff(path, oldText | null, newText) -> string ('' when identical). null oldText = new file. */
 export function unifiedDiff(path, oldText, newText) {
   if (oldText === newText) return '';

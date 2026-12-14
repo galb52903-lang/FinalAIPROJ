@@ -12,7 +12,7 @@ import { agentsLoader } from './_lib/agents-loader.mjs';
 import { requestSettings } from './_lib/models.mjs';
 import { anthropicClient, classifyClaudeError, isReadablePath, PROPOSE_TOOL, READ_TOOL, systemBlocks, validateProposal } from './_lib/claude.mjs';
 import { githubConfig, makeGitHub, MAX_READ_BYTES } from './_lib/github.mjs';
-import { unifiedDiff } from './_lib/diff.mjs';
+import { diffBody } from './_lib/diff.mjs';
 
 export const DAILY_PROPOSE_LIMIT = 10;
 export const MAX_ROUNDS = 12;
@@ -152,15 +152,15 @@ export async function runProposal({ agent, request, claude, gh, deadline, now = 
 // changed in the meantime, and builds the diff the admin reviews.
 async function finish({ summary, files }, gh, base) {
   const out = [];
-  const parts = [`Summary: ${summary}`, ''];
+  const olds = [];
   for (const f of files) {
     const cur = await gh.readFile(f.path, base.commit);
     if (cur.exists && cur.content === null) return { status: 'failed', error: `${f.path} is binary or too large to change here.` };
     if (cur.exists && cur.truncated) return { status: 'failed', error: `${f.path} is over 60 KB; change it in Claude Code instead.` };
     out.push({ path: f.path, content: f.content, base_sha: cur.exists ? cur.sha : null });
-    parts.push(unifiedDiff(f.path, cur.exists ? cur.content : null, f.content) || `(no change in ${f.path})\n`);
+    olds.push(cur.exists ? cur.content : null);
   }
-  const diff = parts.join('\n');
+  const diff = `Summary: ${summary}\n\n${diffBody(out, olds)}`;
   if (diff.length > MAX_DIFF) return { status: 'failed', error: 'The diff is too large to review. Ask for a smaller change.' };
   return { status: 'ready', diff, files: out };
 }

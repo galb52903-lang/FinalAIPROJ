@@ -116,6 +116,14 @@ const PG = {
   '22023': [400, 'bad_request', true],
 };
 
+// Messages Circlo's own migrations raise on purpose (see supabase/migrations). Anything else is hidden.
+const SAFE_PG_PREFIX = new RegExp('^(' + [
+  'report_', 'listing_limit_', 'storage_files_remain', 'geocode_out_of_bounds', 'not allowed',
+  'daily limit', 'monthly limit', 'sign in required', 'proposal ', 'listing is not', 'listing not available',
+  'decision must', 'no such business', 'this is your own listing', 'you already belong', 'add your business',
+  'only a reviewer', 'role and business', 'super admin accounts',
+].join('|') + ')', 'i');
+
 /** pgError(err) -> Response. Never returns stack traces, SQL or hints. */
 export function pgError(err) {
   const hit = PG[err && err.code];
@@ -125,6 +133,9 @@ export function pgError(err) {
     forbidden: 'You are not allowed to do that.',
     unauthenticated: 'Please sign in again.',
   }[code];
-  const raw = showMessage && err.message ? String(err.message).slice(0, 200) : '';
+  // Show the database text only for messages Circlo's own RPCs raise on purpose (Postgres's built-in
+  // functions also use 22023 and 54000, and their text must not reach users).
+  const msg = showMessage && err.message ? String(err.message) : '';
+  const raw = SAFE_PG_PREFIX.test(msg) ? msg.slice(0, 200) : '';
   return error(status, code, raw || fixed || 'The request could not be completed.');
 }

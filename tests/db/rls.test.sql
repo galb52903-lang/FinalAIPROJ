@@ -371,7 +371,7 @@ select t.denied($q$ insert into public.geocode_cache (query, lat, lon) values ('
 select t.fails($q$ select public.upsert_price_index('[{"series_id":"WPU101","period":"2026-10","value":250.1}]') $q$, '42501', '11c user cannot write prices');
 reset role;
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
-do $$ begin perform t.eq((public.cache_geocode('33139', 0, 0, 'Somewhere else')).lat, 25.79065::double precision, '11d cache is never overwritten'); end $$;
+do $$ begin perform t.eq((public.cache_geocode('33139', 30, -90, 'Somewhere else')).lat, 25.79065::double precision, '11d cache is never overwritten'); end $$;
 reset role;
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
 do $$ begin perform t.eq(public.upsert_price_index('[{"series_id":"WPU101","period":"2026-10","value":250.1},{"series_id":"WPU101","period":"2026-11","value":251.4}]'), 2, '11e super admin refreshes prices'); end $$;
@@ -787,5 +787,74 @@ end $$;
 select t.denied($q$ update public.listings set updated_at = now() - interval '1 year' where title = 'Coastal sell page draft' $q$, '19d updated_at is not writable');
 select t.denied($q$ update public.listings set created_by = null where title = 'Coastal sell page draft' $q$, '19e created_by is not writable');
 reset role;
+
+-- ===== 20. Security review fixes (migration 11) =====
+-- Setup as the owner: four published/draft listings for Beta Builders.
+insert into public.listings (business_id, status, category, title, quantity, unit, not_hazardous_declared, hazard_flag) values
+  (t.bid('Beta Builders'), 'published', 'wood', 'Photo approved flagged', 1, 'pieces', true, true),
+  (t.bid('Beta Builders'), 'published', 'wood', 'Photo approved clean', 1, 'pieces', true, false),
+  (t.bid('Beta Builders'), 'published', 'wood', 'Photo never reviewed', 1, 'pieces', true, false),
+  (t.bid('Beta Builders'), 'draft', 'wood', 'Photo draft', 1, 'pieces', false, false),
+  (t.bid('Beta Builders'), 'sold', 'wood', 'Photo sold', 1, 'pieces', true, false);
+insert into public.audit_log (actor, action, target)
+select '00000000-0000-0000-0000-0000000000ad', 'review_publish', id::text from public.listings
+ where title in ('Photo approved flagged', 'Photo approved clean');
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+insert into public.listing_photos (listing_id, storage_path)
+select id, t.bid('Beta Builders') || '/' || id || '/new.jpg' from public.listings where title like 'Photo %';
+reset role;
+do $$ begin
+  perform t.eq((select status from public.listings where title = 'Photo approved flagged'), 'pending_review', '20a photo on an approved flagged listing re-queues it');
+  perform t.eq((select status from public.listings where title = 'Photo approved clean'), 'pending_review', '20b photo on a reviewed listing re-queues it');
+  perform t.eq((select status from public.listings where title = 'Photo never reviewed'), 'published', '20c clean never-reviewed listing stays published');
+  perform t.eq((select status from public.listings where title = 'Photo draft'), 'draft', '20d draft unchanged');
+  perform t.eq((select status from public.listings where title = 'Photo sold'), 'sold', '20e other statuses unchanged');
+  perform t.eq(has_function_privilege('authenticated', 'public.listing_photos_after_insert()', 'EXECUTE'), false, '20f trigger function not executable by clients');
+end $$;
+
+-- geocode usage kind
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+do $$ begin
+  perform t.eq(public.bump_ai_usage('geocode'), 1, '20g bump_ai_usage geocode counts');
+  perform t.eq(public.bump_ai_usage('geocode'), 2, '20h and again');
+end $$;
+select t.fails($q$ select public.bump_ai_usage('nonsense') $q$, '23514', '20i unknown kind still rejected');
+
+-- geocode bounds
+do $$ begin
+  perform t.eq((select lat from public.cache_geocode('test place miami', 25.77, -80.19, 'Miami')), 25.77::double precision, '20j in-bounds point is cached');
+  perform t.eq((select lat from public.cache_geocode('test place anchorage', 61.2, -149.9, 'Anchorage')), 61.2::double precision, '20k Alaska is in bounds');
+  perform t.eq((select lat from public.cache_geocode('test place honolulu', 21.3, -157.8, 'Honolulu')), 21.3::double precision, '20l Hawaii is in bounds');
+end $$;
+select t.fails($q$ select public.cache_geocode('test place london', 51.5, -0.12, 'London') $q$, '22023', '20m London is out of bounds');
+select t.fails($q$ select public.cache_geocode('test place south', 17.9, -80, 'x') $q$, '22023', '20n latitude below 18');
+select t.fails($q$ select public.cache_geocode('test place north', 72.1, -100, 'x') $q$, '22023', '20o latitude above 72');
+select t.fails($q$ select public.cache_geocode('test place east', 30, -65.9, 'x') $q$, '22023', '20p longitude above -66');
+do $$ begin
+  begin
+    perform public.cache_geocode('test place paris', 48.8, 2.3, 'Paris');
+  exception when sqlstate '22023' then
+    perform t.eq(left(sqlerrm, 21), 'geocode_out_of_bounds', '20q error message prefix for the UI');
+  end;
+end $$;
+reset role;
+do $$ begin perform t.eq((select count(*) from public.geocode_cache where query like 'test place %' and query in ('test place london', 'test place paris')), 0::bigint, '20r out-of-bounds rows are not stored'); end $$;
+set role anon; set request.jwt.claim.sub = ''; set request.jwt.claims = '{}';
+select t.denied($q$ select public.cache_geocode('anon place', 25, -80, 'x') $q$, '20s anon cannot cache');
+reset role;
+
+-- contact email
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select t.fails($q$ update public.business_contacts set email = 'a?b@x.com' where business_id = t.bid('Coastal Reuse') $q$, '23514', '20t email with ?');
+select t.fails($q$ update public.business_contacts set email = 'a&b@x.com' where business_id = t.bid('Coastal Reuse') $q$, '23514', '20u email with &');
+select t.fails($q$ update public.business_contacts set email = 'a<b>@x.com' where business_id = t.bid('Coastal Reuse') $q$, '23514', '20v email with <>');
+select t.fails($q$ update public.business_contacts set email = 'a@b@c.com' where business_id = t.bid('Coastal Reuse') $q$, '23514', '20w two @');
+select t.fails($q$ update public.business_contacts set email = 'a b@x.com' where business_id = t.bid('Coastal Reuse') $q$, '23514', '20x space');
+do $$ begin perform t.eq(t.affected($q$ update public.business_contacts set email = 'sales+demo@coastal.test' where business_id = t.bid('Coastal Reuse') $q$), 1::bigint, '20y a normal email is accepted'); end $$;
+reset role;
+do $$ begin
+  perform t.eq((select convalidated from pg_constraint where conname = 'business_contacts_email_safe'), false, '20z the check is NOT VALID (old rows not scanned)');
+  perform t.eq((select count(*) from pg_indexes where indexname = 'audit_log_action_target_idx'), 1::bigint, '20za audit_log (action, target) index exists');
+end $$;
 
 select 'ALL DB TESTS PASSED' as result;

@@ -110,3 +110,11 @@ test('error bodies never echo the input', async () => {
   const m = await requireMethod(new Request('https://x.test/', { method: 'PATCH' }), 'POST').json();
   assert.doesNotMatch(JSON.stringify(m), /PATCH/);
 });
+
+test('pgError shows database text only for known Circlo prefixes', async () => {
+  const { pgError: pg } = await import('../../netlify/functions/_lib/http.mjs');
+  const known = await pg({ code: '54000', message: 'listing_limit_new_account: 5 a day' }).json();
+  assert.match(known.message, /^listing_limit_new_account/);
+  const builtin = await pg({ code: '22023', message: 'invalid parameter "x" in internal function foo()' }).json();
+  assert.doesNotMatch(builtin.message, /internal function/);
+});

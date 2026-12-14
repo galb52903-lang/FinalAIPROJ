@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { makeGeocode } from '../../netlify/functions/geocode.mjs';
+import { makeGeocode, GEOCODE_DAILY_LIMIT } from '../../netlify/functions/geocode.mjs';
 
 // Real Open-Meteo answers recorded 2026-12-14 (tests/fixtures/open-meteo/). The network is never used.
 const fixture = (name) => readFile(new URL(`../fixtures/open-meteo/${name}`, import.meta.url), 'utf8');
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } });
 
 // A fake of the supabase-js calls this function makes: from(table).select().eq().maybeSingle() and rpc(name, args).
-function fakeSupabase({ cacheRow = null, cacheError = null, rpcResult = null } = {}) {
+function fakeSupabase({ cacheRow = null, cacheError = null, rpcResult = null, usageCount = 1, usageError = null } = {}) {
   const calls = [];
   const from = (table) => {
     const q = { table, filters: {} };
@@ -30,6 +30,7 @@ function fakeSupabase({ cacheRow = null, cacheError = null, rpcResult = null } =
   };
   const rpc = async (name, args) => {
     calls.push({ op: 'rpc', name, args });
+    if (name === 'bump_ai_usage') return usageError ? { data: null, error: usageError } : { data: usageCount, error: null };
     return rpcResult ?? { data: { query: args.p_query, lat: args.p_lat, lon: args.p_lon, label: args.p_label }, error: null };
   };
   return { from, rpc, calls };
@@ -115,7 +116,7 @@ test('a cache miss calls Open-Meteo, stores the result with cache_geocode, and r
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { query: '33127', lat: 25.77427, lon: -80.19366, label: 'Miami, Florida', cached: false });
   assert.deepEqual(seen, ['33127']);
-  const rpc = sb.calls.find((c) => c.op === 'rpc');
+  const rpc = sb.calls.find((c) => c.op === 'rpc' && c.name === 'cache_geocode');
   assert.deepEqual(rpc, {
     op: 'rpc',
     name: 'cache_geocode',
@@ -175,7 +176,7 @@ test('a timeout is 502 and no cache row is written', async () => {
   });
   const r = await handler(post('{"query":"33127"}'));
   assert.equal(r.status, 502);
-  assert.equal(sb.calls.some((c) => c.op === 'rpc'), false);
+  assert.equal(sb.calls.some((c) => c.name === 'cache_geocode'), false);
 });
 
 test('a cache read error goes through pgError (a 403 from RLS becomes forbidden)', async () => {
@@ -183,4 +184,70 @@ test('a cache read error goes through pgError (a 403 from RLS becomes forbidden)
   const r = await handler(post('{"query":"33127"}'));
   assert.equal(r.status, 403);
   assert.equal((await r.json()).error, 'forbidden');
+});
+
+test('a cache miss counts one geocode lookup for the day, before Open-Meteo is called', async () => {
+  const sb = fakeSupabase({ usageCount: 1 });
+  const handler = makeGeocode({ guard: fakeGuard(sb), fetchImpl: omFetch(await fixture('search-33127.2026-12-14.json')) });
+  assert.equal((await handler(post('{"query":"33127"}'))).status, 200);
+  const bump = sb.calls.find((c) => c.name === 'bump_ai_usage');
+  assert.deepEqual(bump.args, { p_kind: 'geocode' });
+  assert.equal(GEOCODE_DAILY_LIMIT, 30);
+});
+
+test('the 31st cache miss in a day is 429 rate_limited with resets_at, and Open-Meteo is not called', async () => {
+  const sb = fakeSupabase({ usageCount: 31 });
+  let fetched = false;
+  const handler = makeGeocode({
+    guard: fakeGuard(sb),
+    now: () => new Date('2026-12-14T15:00:00Z'),
+    fetchImpl: async () => {
+      fetched = true;
+    },
+  });
+  const r = await handler(post('{"query":"33127"}'));
+  assert.equal(r.status, 429);
+  const body = await r.json();
+  assert.equal(body.error, 'rate_limited');
+  assert.equal(body.resets_at, '2026-12-15T00:00:00.000Z');
+  assert.equal(fetched, false);
+});
+
+test('cache hits do not count and still work after the limit is reached', async () => {
+  const sb = fakeSupabase({ cacheRow: { lat: 25.8, lon: -80.2, label: 'Miami' }, usageCount: 999 });
+  let fetched = false;
+  const handler = makeGeocode({
+    guard: fakeGuard(sb),
+    fetchImpl: async () => {
+      fetched = true;
+    },
+  });
+  const r = await handler(post('{"query":"33127"}'));
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).cached, true);
+  assert.equal(sb.calls.some((c) => c.name === 'bump_ai_usage'), false);
+  assert.equal(fetched, false);
+});
+
+test('cache_geocode 22023 geocode_out_of_bounds: the result is returned, not cached', async () => {
+  const sb = fakeSupabase({ rpcResult: { data: null, error: { code: '22023', message: 'geocode_out_of_bounds' } } });
+  const handler = makeGeocode({ guard: fakeGuard(sb), fetchImpl: omFetch(await fixture('search-33127.2026-12-14.json')) });
+  const r = await handler(post('{"query":"33127"}'));
+  assert.equal(r.status, 200);
+  const body = await r.json();
+  assert.equal(body.lat, 25.77427);
+  assert.equal(body.cached, false);
+});
+
+test('a usage counter error that is not a known code is 503, and no lookup is made', async () => {
+  const sb = fakeSupabase({ usageError: { code: 'XX000', message: 'boom' } });
+  let fetched = false;
+  const handler = makeGeocode({
+    guard: fakeGuard(sb),
+    fetchImpl: async () => {
+      fetched = true;
+    },
+  });
+  assert.equal((await handler(post('{"query":"33127"}'))).status, 503);
+  assert.equal(fetched, false);
 });

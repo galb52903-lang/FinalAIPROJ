@@ -160,6 +160,18 @@ test('statusInfo covers every status and calm review copy', () => {
   assert.match(F.statusInfo('pending_review').hint, /quick safety review/);
 });
 
+test('contact links: database text cannot add mailto or tel parameters', () => {
+  assert.equal(F.safeMailto('ana@acme.test'), 'mailto:ana@acme.test');
+  for (const bad of ['a@b.co?cc=x@y.z', 'a@b.co&body=hi', 'a<b>@c.de', 'a@b.co,d@e.fg', 'a@b.co;d@e.fg', 'a b@c.de', 'no-at-sign', '', null, 'a@b.co#x', 'a%40@b.co']) {
+    assert.equal(F.safeMailto(bad), null, String(bad));
+  }
+  assert.equal(F.safeTel('(305) 555-0100'), 'tel:3055550100');
+  assert.equal(F.safeTel('+1 305.555.0100'), 'tel:+13055550100');
+  for (const bad of ['305-555-0100;ext=1', '305 555 0100,,1', 'call me', '123', '+1+305 555 0100', '', null]) {
+    assert.equal(F.safeTel(bad), null, String(bad));
+  }
+});
+
 // ---- static checks on the page files ----
 const pageFiles = ['browse', 'listing', 'sell', 'my-listings', 'needs', 'need-matches', 'messages', 'conversation', 'account', 'how-it-works', 'resources', 'not-found'].map((n) => join(root, 'public/js/pages', n + '.js'));
 const mine = [...pageFiles, join(root, 'public/js/ui/format.js'), join(root, 'public/js/ui/marketplace.js')];
