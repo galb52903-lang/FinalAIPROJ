@@ -24,7 +24,7 @@ Circlo is a B2B marketplace, delivered as an installable PWA on Netlify, for sur
 
 ## The team
 
-The 15 expert agents are defined in `.claude/agents/`, and the 17 shared skills in `.claude/skills/<name>/SKILL.md`. Each agent preloads its skills through the `skills:` field.
+The 16 expert agents are defined in `.claude/agents/`, and the 18 shared skills in `.claude/skills/<name>/SKILL.md`. Each agent preloads its skills through the `skills:` field.
 
 | Agent | Area |
 | --- | --- |
@@ -33,6 +33,7 @@ The 15 expert agents are defined in `.claude/agents/`, and the 17 shared skills 
 | `software-architect` (Theo) | Overall design, folder layout, decisions |
 | `api-integration-expert` (Remy) | Open-Meteo Geocoding, BLS prices, EPA WARM data |
 | `supabase-data-engineer` (Dana) | Schema, RLS, storage, seed data |
+| `supabase-auth-engineer` (Kit) | Sign-up, log in, Google sign-in, sessions, profile roles |
 | `ai-material-identification-engineer` (Iris) | Photo-to-listing with Claude vision |
 | `matching-pricing-engineer` (Milo) | Match score, distance, price insight, CO2e |
 | `trust-safety-expert` (Ruth) | Prohibited materials, review queue, verification |
