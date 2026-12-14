@@ -9,7 +9,7 @@ import { startConversation } from '../data/messages.js';
 import { haversineMiles, loadInsightData, priceInsight, co2eAvoided } from '../lib/insight.js';
 import { navigate, setTitle } from '../router.js';
 
-export default async function render(root, { params, profile: initialProfile } = {}) {
+export default async function render(root, { params, query = {}, profile: initialProfile } = {}) {
   let alive = true;
   const id = params.id;
   const draw = async () => {
@@ -137,18 +137,21 @@ export default async function render(root, { params, profile: initialProfile } =
       actions.append(button({ label: 'Edit listing', href: `/sell/${listing.id}`, full: true }));
       actions.append(button({ label: 'My listings', href: '/my-listings', variant: 'secondary', full: true }));
     } else {
-      const msg = button({ label: 'Message supplier', full: true, onClick: async () => {
+      const startMessage = async () => {
         clear(msgErr);
         msg.setLoading(true);
         try {
-          const ctx = await requireSignIn('Sign in to contact this business', `/listing/${listing.id}`);
+          const ctx = await requireSignIn('Sign in to contact this business', `/listing/${listing.id}?message=1`);
           if (!ctx) return;
-          if (!ctx.profile?.business_id) { navigate(`/business?next=${encodeURIComponent(`/listing/${listing.id}`)}`); return; }
+          if (!ctx.profile?.business_id) { navigate(`/business?next=${encodeURIComponent(`/listing/${listing.id}?message=1`)}`); return; }
           if (ctx.profile.business_id === listing.business_id) { showToast('This is your own listing.'); return; }
           const convId = await startConversation(listing.id);
-          navigate(`/messages/${convId}`);
+          navigate(`/messages/${convId}`, { replace: query.message === '1' });
         } catch (err) { msgErr.append(banner(dataErrorMessage(err, 'conversation'), { tone: 'danger' })); } finally { msg.setLoading(false); }
-      } });
+      };
+      const msg = button({ label: 'Message supplier', full: true, onClick: startMessage });
+      // Coming back from "Add your business" or sign-in with ?message=1: continue into the conversation.
+      if (query.message === '1' && alive && profile?.business_id) setTimeout(() => { if (alive) startMessage(); }, 0);
       actions.append(msg);
       actions.append(button({ label: 'Report this listing', variant: 'plain', onClick: async () => {
         const { openReportSheet } = await import('../lib/report.js');

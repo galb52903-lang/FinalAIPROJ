@@ -1,7 +1,7 @@
 // Pure router helpers (public/js/router.js) and the route table (public/js/routes.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compileRoutes, matchRoute, parseQuery, normalizePath, safeNext, gateFor, linkTarget, titleFor } from '../../public/js/router.js';
+import { compileRoutes, matchRoute, parseQuery, normalizePath, safeNext, gateFor, linkTarget, titleFor, businessRedirect } from '../../public/js/router.js';
 import { routes } from '../../public/js/routes.js';
 
 const compiled = compileRoutes(routes);
@@ -90,4 +90,26 @@ test('linkTarget leaves API, function, file and cross-origin links to the browse
 test('titles', () => {
   assert.equal(titleFor('Browse'), 'Browse · Circlo');
   assert.equal(titleFor(''), 'Circlo');
+});
+
+test('no-business redirect percent-encodes next, and next survives the round trip', () => {
+  const url = businessRedirect('/sell/abc', '?a=1&b=x y#z');
+  assert.equal(url, '/business?next=' + encodeURIComponent('/sell/abc?a=1&b=x y#z'));
+  assert.ok(!url.slice('/business?next='.length).match(/[?&# ]/), 'no raw ? & # or space in the value');
+  const q = parseQuery(url.slice(url.indexOf('?')));
+  assert.deepEqual(Object.keys(q), ['next']);
+  assert.equal(q.next, '/sell/abc?a=1&b=x y#z');
+  assert.equal(safeNext(q.next), q.next);
+  // an attacker-shaped path cannot become an off-site redirect
+  assert.equal(safeNext(parseQuery(businessRedirect('//evil.test', '').slice(9)).next), '/');
+});
+
+test('a signed-in user with no business can reach /business and /account (no redirect loop)', () => {
+  const ctx = { session: { user: {} }, profile: { business_id: null, role: 'member' } };
+  for (const path of ['/business', '/account']) {
+    const m = at(path);
+    assert.equal(m.route.auth, 'user', path);
+    assert.equal(gateFor(m.route, ctx), 'ok', path);
+  }
+  assert.equal(gateFor(at('/sell').route, ctx), 'need_business');   // and /sell is what gets redirected
 });

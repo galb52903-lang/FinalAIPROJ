@@ -82,6 +82,11 @@ export function linkTarget(href, origin, basePath = '/') {
   return url.pathname + url.search + url.hash;
 }
 
+// Where a signed-in user without a business is sent. `next` is percent-encoded so its own ? and & survive.
+export function businessRedirect(path, search = '') {
+  return '/business?next=' + encodeURIComponent(path + search);
+}
+
 export function titleFor(text) { return text ? text + SUFFIX : 'Circlo'; }
 
 // ---------------------------------------------------------------------------------------------
@@ -194,7 +199,7 @@ export function startRouter({
         if (path !== '/') return navigate('/', { replace: true });
         return render({ focus }, true);
       }
-      if (gate === 'need_business') return navigate('/business?next=' + encodeURIComponent(path + url.search), { replace: true });
+      if (gate === 'need_business') return navigate(businessRedirect(path, url.search), { replace: true });
       if (gate === 'forbidden') {
         root.replaceChildren(stateView({
           title: 'This page is for Circlo admins.',
