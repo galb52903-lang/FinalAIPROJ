@@ -596,7 +596,7 @@ end $$;
 
 -- ===== 15. flag_listing_hazard() (migration 8) =====
 set role anon; set request.jwt.claim.sub = ''; set request.jwt.claims = '{}';
-select t.denied($q$ select public.flag_listing_hazard(gen_random_uuid(), 'x') $q$, '15a anon cannot flag');
+select t.fails($q$ select public.flag_listing_hazard(gen_random_uuid(), 'x') $q$, '42501', '15a anon gets 42501');
 reset role;
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 insert into public.listings (business_id, status, category, title, quantity, unit, not_hazardous_declared)
@@ -614,11 +614,11 @@ do $$ begin
   perform public.flag_listing_hazard(t.lid('Beta ai flag draft'), null);
   perform t.eq((select hazard_flag from public.listings where title = 'Beta ai flag draft'), true, '15g still flagged');
 end $$;
-select t.fails($q$ select public.flag_listing_hazard(gen_random_uuid(), 'x') $q$, 'P0002', '15h unknown listing');
+select t.fails($q$ select public.flag_listing_hazard(gen_random_uuid(), 'x') $q$, '42501', '15h unknown listing gives the same 42501');
 select t.denied($q$ update public.listings set hazard_flag = false where title = 'Beta ai flag draft' $q$, '15i member still cannot clear the flag');
 reset role;
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
-select t.fails($q$ select public.flag_listing_hazard(t.lid('Beta ai flag target'), 'not mine') $q$, 'P0002', '15j another business cannot flag my listing');
+select t.fails($q$ select public.flag_listing_hazard(t.lid('Beta ai flag target'), 'not mine') $q$, '42501', '15j another business is denied');
 reset role;
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ff'; set request.jwt.claims = '{"is_anonymous": true}';
 select t.fails($q$ select public.flag_listing_hazard(t.lid('Beta ai flag target'), 'x') $q$, '28000', '15k anonymous sign-in cannot flag');
@@ -627,6 +627,37 @@ do $$ begin
   perform t.eq((select count(*) from public.audit_log where action = 'ai_hazard' and target = t.lid('Beta ai flag target')::text), 1::bigint, '15l audited');
   perform t.eq((select max(char_length(detail ->> 'reason')) from public.audit_log where action = 'ai_hazard'), 500, '15m reason capped at 500 chars');
 end $$;
+-- 15o-t: one audit row per listing, status rules for every status.
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ declare i int; begin
+  for i in 1..5 loop perform public.flag_listing_hazard(t.lid('Beta ai flag draft'), 'again ' || i); end loop;
+end $$;
+reset role;
+do $$ begin perform t.eq((select count(*) from public.audit_log where action = 'ai_hazard' and target = t.lid('Beta ai flag draft')::text), 1::bigint, '15o five calls write one audit row'); end $$;
+insert into public.listings (business_id, status, category, title, quantity, unit, not_hazardous_declared) values
+  (t.bid('Beta Builders'), 'pending_review', 'other', 'Beta st pending', 1, 'pieces', true),
+  (t.bid('Beta Builders'), 'rejected', 'other', 'Beta st rejected', 1, 'pieces', true),
+  (t.bid('Beta Builders'), 'sold', 'other', 'Beta st sold', 1, 'pieces', true),
+  (t.bid('Beta Builders'), 'expired', 'other', 'Beta st expired', 1, 'pieces', true);
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ declare r record; begin
+  for r in select title, status from public.listings where title like 'Beta st %' loop
+    perform public.flag_listing_hazard(t.lid(r.title), 'status test');
+    perform t.eq((select status from public.listings where title = r.title), r.status, '15p status kept: ' || r.status);
+    perform t.eq((select hazard_flag from public.listings where title = r.title), true, '15q flag raised: ' || r.status);
+  end loop;
+end $$;
+reset role;
+-- A denied call by another business wrote no audit row and changed nothing.
+do $$ begin
+  perform t.eq((select count(*) from public.audit_log where action = 'ai_hazard' and detail ->> 'reason' = 'not mine'), 0::bigint, '15r denied call writes no audit row');
+  perform t.eq((select status from public.listings where title = 'Beta ai flag target'), 'pending_review', '15s denied call changed nothing');
+  perform t.eq(has_function_privilege('anon', 'public.flag_listing_hazard(uuid, text)', 'EXECUTE'), false, '15t anon has no execute');
+  perform t.eq(has_function_privilege('public', 'public.delete_my_account()', 'EXECUTE'), false, '15u delete_my_account: public revoked');
+  perform t.eq(has_function_privilege('anon', 'public.delete_my_account()', 'EXECUTE'), false, '15v delete_my_account: anon revoked');
+  perform t.eq(has_function_privilege('anon', 'public.listings_limit_new_accounts()', 'EXECUTE') or has_function_privilege('authenticated', 'public.listings_limit_new_accounts()', 'EXECUTE'), false, '15w limit trigger fn not executable by clients');
+end $$;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 -- The audit log is still super admin only; the reason is read there by the review page.
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 do $$ begin perform t.eq(t.n($q$ select * from public.audit_log where action = 'ai_hazard' $q$), 0::bigint, '15n member cannot read the audit log'); end $$;

@@ -14,6 +14,22 @@ const FORBIDDEN_VAR = /^SUPABASE_SECRET|SERVICE_ROLE/i;
 
 export class BuildError extends Error {}
 
+const ORIGIN_RE = /^https:\/\/[a-z0-9]{8,40}\.supabase\.co$/;
+const PLACEHOLDER = '__SUPABASE_ORIGIN__';
+
+/** Fill the template. Accepts only one exact Supabase project origin; throws on anything else. */
+export function renderHeaders(template, supabaseUrl) {
+  if (typeof supabaseUrl !== 'string' || !ORIGIN_RE.test(supabaseUrl)) {
+    throw new BuildError('SUPABASE_URL must look like https://<project-ref>.supabase.co (lowercase, no port, path or wildcard).');
+  }
+  if (typeof template !== 'string' || !template.includes(PLACEHOLDER)) {
+    throw new BuildError(`scripts/_headers.template has no ${PLACEHOLDER} placeholder.`);
+  }
+  const out = template.replaceAll(PLACEHOLDER, supabaseUrl);
+  if (out.includes(PLACEHOLDER) || out.includes('__SUPABASE')) throw new BuildError('A placeholder was left in the generated headers.');
+  return out;
+}
+
 export function checkEnv(env) {
   const bad = Object.keys(env).filter((k) => FORBIDDEN_VAR.test(k));
   if (bad.length) {
@@ -21,20 +37,23 @@ export function checkEnv(env) {
       `Refusing to build: ${bad.join(', ')} exists. Circlo has no Supabase secret key (decision 0010). Delete the variable.`,
     );
   }
+  // A secret key under any variable name (value never printed).
+  const leaked = Object.keys(env).filter((k) => typeof env[k] === 'string' && env[k].trim().startsWith('sb_secret_'));
+  if (leaked.length) {
+    throw new BuildError(`Refusing to build: ${leaked.join(', ')} holds an sb_secret_ key. Circlo never uses one (decision 0010).`);
+  }
   const url = (env.SUPABASE_URL || '').trim();
   const key = (env.SUPABASE_PUBLISHABLE_KEY || '').trim();
   if (!url) throw new BuildError('SUPABASE_URL is not set (https://<project-ref>.supabase.co).');
-  let origin;
-  try {
-    const u = new URL(url);
-    const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
-    if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) throw new Error('scheme');
-    origin = u.origin;
-  } catch {
-    throw new BuildError('SUPABASE_URL must be an https URL such as https://<project-ref>.supabase.co.');
+  const origin = url.replace(/\/+$/, '');
+  if (!ORIGIN_RE.test(origin)) {
+    throw new BuildError('SUPABASE_URL must look like https://<project-ref>.supabase.co (lowercase, https, no port or path).');
   }
-  if (!key.startsWith('sb_publishable_')) {
-    throw new BuildError('SUPABASE_PUBLISHABLE_KEY must start with sb_publishable_ (never a secret or service key).');
+  if (key.startsWith('eyJ')) {
+    throw new BuildError('SUPABASE_PUBLISHABLE_KEY looks like a legacy JWT key (eyJ...). Use the sb_publishable_ key.');
+  }
+  if (!key.startsWith('sb_publishable_') || !/^[A-Za-z0-9_-]+$/.test(key)) {
+    throw new BuildError('SUPABASE_PUBLISHABLE_KEY must be an sb_publishable_ key (never a secret or service key).');
   }
   const buildId = (env.BUILD_ID || env.DEPLOY_ID || env.COMMIT_REF || String(Date.now())).replace(/[^A-Za-z0-9._-]/g, '').slice(0, 64) || String(Date.now());
   return { url: origin, origin, key, buildId };
@@ -52,21 +71,14 @@ export function renderConfig({ url, key, buildId }) {
 export async function build({ env = process.env, root = ROOT, log = console.log } = {}) {
   const cfg = checkEnv(env);
   const pub = path.join(root, 'public');
+  const tpl = path.join(root, 'scripts', '_headers.template');
+  if (!existsSync(tpl)) throw new BuildError('scripts/_headers.template is missing; refusing to build without security headers.');
+  const headers = renderHeaders(await readFile(tpl, 'utf8'), cfg.origin);
   await mkdir(pub, { recursive: true });
   await writeFile(path.join(pub, 'config.js'), renderConfig(cfg));
   log('wrote public/config.js');
-
-  const tpl = path.join(root, 'scripts', '_headers.template');
-  if (existsSync(tpl)) {
-    const text = await readFile(tpl, 'utf8');
-    if (!text.includes('__SUPABASE_ORIGIN__')) log('warning: _headers.template has no __SUPABASE_ORIGIN__ placeholder');
-    await writeFile(path.join(pub, '_headers'), text.replaceAll('__SUPABASE_ORIGIN__', cfg.origin));
-    log('wrote public/_headers');
-  } else if (env.NETLIFY === 'true') {
-    throw new BuildError('scripts/_headers.template is missing; refusing to deploy without security headers.');
-  } else {
-    log('warning: scripts/_headers.template not found yet; public/_headers not written (allowed outside Netlify).');
-  }
+  await writeFile(path.join(pub, '_headers'), headers);
+  log('wrote public/_headers');
 
   const dataDir = path.join(root, 'data');
   if (existsSync(dataDir)) {

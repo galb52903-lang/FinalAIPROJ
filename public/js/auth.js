@@ -239,7 +239,8 @@ export function makeAuthService(getSupabase, {
       }
     },
 
-    // cb(event, session). Returns an unsubscribe function straight away, even though the client loads async.
+    // cb(session, event): session first, as app.js and router.js expect. Returns an unsubscribe function straight
+    // away, even though the client loads async.
     // supabase-js warns against calling its own methods inside the callback, so cb runs in a later task.
     onAuthChange(cb) {
       let unsubscribe = null;
@@ -248,7 +249,7 @@ export function makeAuthService(getSupabase, {
         if (cancelled) return;
         const { data } = supabase.auth.onAuthStateChange((event, session) => {
           if (event === 'SIGNED_OUT') profileCache = null;
-          setTimeout(() => cb(event, session), 0);
+          setTimeout(() => cb(session, event), 0);
         });
         unsubscribe = () => data.subscription.unsubscribe();
       }).catch(() => {});

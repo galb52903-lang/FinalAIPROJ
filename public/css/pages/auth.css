@@ -1,0 +1,26 @@
+/* Auth screens (sign-in sheet, /auth/* pages, business form). Kit; built on Sable's tokens and components.
+   Content layer only: opaque surfaces, no Liquid Glass (docs/auth-screens-spec.md). No inline styles (CSP). */
+.auth { display: grid; gap: var(--space-4); }
+.auth > * { margin: 0; }
+.auth__lead { color: var(--color-text-secondary); }
+.auth__lead strong { color: var(--color-text); overflow-wrap: anywhere; }
+.auth__status:empty { display: none; }
+.auth__form { display: grid; gap: var(--space-3); }
+.auth__form > .field + .field { margin-top: 0; }
+.auth__divider { display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-secondary); font-size: var(--text-subhead); }
+.auth__divider::before, .auth__divider::after { content: ""; flex: 1; border-top: 1px solid var(--color-separator); }
+.auth__google .auth__google-mark { width: 18px; height: 18px; flex: none; }
+.auth__links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--text-subhead); }
+.auth__links .btn--plain { height: auto; min-height: var(--target); }
+.auth__legal { font-size: var(--text-footnote); color: var(--color-text-secondary); text-align: center; }
+.auth__hint { font-size: var(--text-footnote); color: var(--color-text-secondary); margin: 0; }
+.auth__success { color: var(--color-success); font-weight: 500; }
+.auth__icon { width: 48px; height: 48px; color: var(--color-accent); justify-self: center; }
+.auth-page { display: grid; gap: var(--space-4); max-width: 28rem; margin: var(--space-5) auto 0; background: var(--color-surface); border-radius: var(--radius-card); padding: var(--space-5) var(--space-4); }
+.auth-page h1 { font-size: 1.75rem; font-weight: 600; margin: 0; }
+.auth-page h1:focus { outline: none; }
+.auth-page > p { margin: 0; color: var(--color-text-secondary); }
+.business-form { max-width: 32rem; margin: var(--space-4) auto 0; }
+.business-form h1 { margin-bottom: var(--space-2); }
+.business-form__row { display: grid; gap: var(--space-3); grid-template-columns: 1fr; }
+@media (min-width: 30rem) { .business-form__row { grid-template-columns: 2fr 1fr; } }
