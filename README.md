@@ -20,7 +20,7 @@ Do the manual steps in `docs/build-plan.md` sections A to C first (Supabase proj
 
 | Variable | Scope | Secret | Used by | Notes |
 | --- | --- | --- | --- | --- |
-| `SUPABASE_URL` | Builds, Functions | No | `scripts/build.mjs` (writes `public/config.js`), every function | `https://<project-ref>.supabase.co`. Build fails if not https. Also sets the exact CSP origin. |
+| `SUPABASE_URL` | Builds, Functions | No | `scripts/build.mjs` (writes `public/config.js`), every function | `https://<project-ref>.supabase.co`. Build fails unless it is exactly `https://<project-ref>.supabase.co`. Also sets the exact CSP origin. |
 | `SUPABASE_PUBLISHABLE_KEY` | Builds, Functions | No | `public/config.js`, every function | Must start with `sb_publishable_`; the build fails otherwise. RLS limits what it can do. |
 | `ANTHROPIC_API_KEY` | Functions | **Yes** | identify-material, agent-chat, agent-propose-background | Key from a separate Anthropic workspace with a low spend limit (about $10 a month). |
 | `GITHUB_TOKEN` | Functions | **Yes** | agent-approve | Fine-grained, this repository only, Contents read and write. |
@@ -41,6 +41,7 @@ export SUPABASE_URL=https://<project-ref>.supabase.co SUPABASE_PUBLISHABLE_KEY=s
 npm run dev        # runs the build, then netlify dev on http://localhost:8888
 npm test           # unit and function tests, all external APIs mocked
 npm run test:db    # database tests against a throwaway local Postgres
+npm run test:e2e   # Playwright (config: tests/e2e/playwright.config.mjs, owned by qa-engineer)
 ```
 
 `npm run dev` needs the Netlify CLI (fetched with `npx`) and a linked site (`npx netlify-cli link`) so the function secrets are available. Add `http://localhost:8888/**` to the Supabase redirect URLs while developing (remove before a commercial launch).
@@ -48,7 +49,7 @@ npm run test:db    # database tests against a throwaway local Postgres
 ## What the build generates (gitignored)
 
 - `public/config.js`: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `BUILD_ID` (decision 0015).
-- `public/_headers`: `scripts/_headers.template` with the Supabase origin filled in. `_headers` does not apply to function responses, so each function sets its own headers (`_lib/http.mjs` does).
+- `public/_headers`: `scripts/_headers.template` with the Supabase origin filled in (the build fails if the template is missing). `_headers` does not apply to function responses, so each function sets its own headers (`_lib/http.mjs` does).
 - `public/data/*.json`: copies of `data/*.json`.
 - `netlify/functions/_generated/agents.json`: from `scripts/build-agents.mjs`.
 

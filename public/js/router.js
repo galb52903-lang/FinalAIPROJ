@@ -70,7 +70,7 @@ export function gateFor(route, { session, profile } = {}) {
   return 'forbidden';
 }
 
-const FILE_EXT = /\.[a-z0-9]{1,8}$/i;
+const FILE_EXT = /\.[a-z0-9]{1,12}$/i;
 
 // Returns "/path?query#hash" for a link the router should handle, else null.
 export function linkTarget(href, origin, basePath = '/') {

@@ -63,7 +63,7 @@ export function makeMatch({ guard, loadData = loadStaticData, now = () => new Da
       assertWeights(weights);
 
       const listRes = await db.from('listings').select(`${LISTING_COLUMNS}, business:businesses(lat, lon, verification)`)
-        .eq('status', 'published').eq('hazard_flag', false).eq('category', need.category).limit(MAX_LISTINGS);
+        .eq('status', 'published').eq('hazard_flag', false).eq('category', need.category).neq('business_id', need.business_id).limit(MAX_LISTINGS); // never match a business with itself
       if (listRes.error) return pgError(listRes.error);
       // A listing's own coordinates win; otherwise its business's. No coordinates at all: it cannot be placed, so it is skipped.
       const listings = (listRes.data ?? []).map((l) => ({

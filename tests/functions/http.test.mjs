@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { json, error, readJson, requireMethod, pgError } from '../../netlify/functions/_lib/http.mjs';
+import { json, error, stream, readJson, requireMethod, pgError, SECURITY_HEADERS } from '../../netlify/functions/_lib/http.mjs';
 
 const post = (body, headers = {}) => new Request('https://x.test/api/a', { method: 'POST', body, headers });
 
@@ -67,4 +67,46 @@ test('pgError shows deliberate limit messages, hides internals', async () => {
   const c = await pgError({ code: 'XX000', message: 'relation "x" stack at line 3' }).json();
   assert.doesNotMatch(c.message, /relation/);
   assert.equal(pgError(null).status, 500);
+});
+
+const EXPECTED = {
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'referrer-policy': 'no-referrer',
+  'cross-origin-resource-policy': 'same-origin',
+  'strict-transport-security': 'max-age=31536000',
+};
+
+function assertSecure(r, type) {
+  for (const [k, v] of Object.entries(EXPECTED)) assert.equal(r.headers.get(k), v, k);
+  assert.equal(r.headers.get('content-type'), type);
+  for (const [k] of r.headers) assert.ok(!k.startsWith('access-control-'), `unexpected ${k}`);
+}
+
+test('every helper sets the security headers', async () => {
+  const J = 'application/json; charset=utf-8';
+  assertSecure(json(200, {}), J);
+  assertSecure(json(204), J);
+  assertSecure(error(400, 'bad_request', 'x'), J);
+  assertSecure(requireMethod(new Request('https://x.test/'), 'POST'), J);
+  assertSecure((await readJson(post('nope'))).error, J);
+  assertSecure(pgError({ code: '42501' }), J);
+  assertSecure(pgError(null), J);
+  assertSecure(stream(new ReadableStream()), 'text/event-stream; charset=utf-8');
+  assert.deepEqual({ ...SECURITY_HEADERS }, EXPECTED);
+});
+
+test('callers cannot override security headers or add CORS', () => {
+  const r = json(200, {}, { 'cache-control': 'public', 'Access-Control-Allow-Origin': '*', 'content-type': 'text/html', 'retry-after': '5' });
+  assertSecure(r, 'application/json; charset=utf-8');
+  assert.equal(r.headers.get('retry-after'), '5');
+});
+
+test('error bodies never echo the input', async () => {
+  const evil = '<script>alert(1)</script>SECRET';
+  const bad = await readJson(post(evil));
+  assert.doesNotMatch(JSON.stringify(await bad.error.json()), /script|SECRET/);
+  const m = await requireMethod(new Request('https://x.test/', { method: 'PATCH' }), 'POST').json();
+  assert.doesNotMatch(JSON.stringify(m), /PATCH/);
 });

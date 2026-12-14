@@ -1,5 +1,5 @@
-// Shared JSON responses for every Circlo function (docs/architecture-plan.md section 5).
-// Error body: { "error": code, "message": text }. Every response is no-store and nosniff, because
+// Shared JSON and SSE responses for every Circlo function (docs/architecture-plan.md section 5).
+// Error body: { "error": code, "message": text }. Error messages are fixed text and never echo the request input.
 // public/_headers does not apply to function responses (knowledge/netlify-engineer/docs/env-secrets-headers.md).
 
 export const STATUS = Object.freeze({
@@ -15,18 +15,41 @@ export const STATUS = Object.freeze({
   unavailable: 503,
 });
 
-const BASE_HEADERS = {
-  'content-type': 'application/json; charset=utf-8',
+// Security headers on every function response (public/_headers does not apply to functions).
+// Deliberately no access-control-allow-* headers: the app is same-origin (/api/* redirect).
+export const SECURITY_HEADERS = Object.freeze({
   'cache-control': 'no-store',
   'x-content-type-options': 'nosniff',
-};
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'referrer-policy': 'no-referrer',
+  'cross-origin-resource-policy': 'same-origin',
+  'strict-transport-security': 'max-age=31536000',
+});
+
+const JSON_TYPE = 'application/json; charset=utf-8';
+const STREAM_TYPE = 'text/event-stream; charset=utf-8';
+
+// Helper-owned headers win over caller extras, so a caller cannot weaken them or add CORS by accident.
+function headersFor(contentType, extra) {
+  const h = { ...extra };
+  for (const k of Object.keys(h)) {
+    const l = k.toLowerCase();
+    if (l in SECURITY_HEADERS || l === 'content-type' || l.startsWith('access-control-')) delete h[k];
+  }
+  return { ...h, ...SECURITY_HEADERS, 'content-type': contentType };
+}
 
 /** json(200, {…}) -> Response. `extraHeaders` can add e.g. Allow or Retry-After. */
 export function json(status, body, extraHeaders = {}) {
   return new Response(body === undefined ? null : JSON.stringify(body), {
     status,
-    headers: { ...BASE_HEADERS, ...extraHeaders },
+    headers: headersFor(JSON_TYPE, extraHeaders),
   });
+}
+
+/** stream(readableStream) -> 200 text/event-stream Response with the same security headers. */
+export function stream(body, extraHeaders = {}) {
+  return new Response(body, { status: 200, headers: headersFor(STREAM_TYPE, { ...extraHeaders, 'x-accel-buffering': 'no' }) });
 }
 
 /** error(404, 'not_found', 'No such need.') -> Response with { error, message }. */
