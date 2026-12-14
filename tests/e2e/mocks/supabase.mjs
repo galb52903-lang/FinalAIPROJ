@@ -71,9 +71,10 @@ export function queryTable(rows, params) {
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 export async function installSupabaseMock(context, state) {
-  await context.route(`${SUPABASE_ORIGIN}/**`, async (route) => {
+  await context.route('**://*.supabase.co/**', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
+    (state.hosts ??= new Set()).add(url.origin);   // any project host is answered by the mock; the fixture fails the test if it is not the expected one
     const method = req.method();
     const p = url.pathname;
     let body = null;

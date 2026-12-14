@@ -91,3 +91,27 @@ export function installAgentRpcs(db, api) {
   db.rpc.reject_agent_proposal = ({ p_id }) => { const r = db.tables.agent_proposals.find((x) => x.id === p_id); if (r) r.status = 'rejected'; return null; };
   db.rpc.approvals_used_this_month = () => api.approvalsUsed;
 }
+
+/** RPCs for business creation and messaging (browser -> database, plan section 6). */
+export function installMarketplaceRpcs(db) {
+  db.rpc.create_business = ({ p_name, p_city, p_zip, p_contact_email, p_contact_phone }) => {
+    if (!db.currentUser) throw { status: 401, code: '28000', message: 'not signed in' };
+    const profile = db.tables.profiles.find((r) => r.id === db.currentUser.id);
+    if (profile.business_id) throw { status: 409, code: '23505', message: 'already has a business' };
+    db.tables.businesses.push({ id: ids.bizNew, name: p_name, city: p_city, zip: p_zip, lat: null, lon: null, verification: 'none', verified_at: null, created_at: new Date().toISOString() });
+    db.tables.business_contacts.push({ business_id: ids.bizNew, email: p_contact_email, phone: p_contact_phone });
+    profile.business_id = ids.bizNew;
+    return ids.bizNew;
+  };
+  db.rpc.start_conversation = ({ p_listing_id }) => {
+    const l = db.tables.listings.find((x) => x.id === p_listing_id);
+    const me = db.tables.profiles.find((r) => r.id === db.currentUser?.id);
+    if (!l || !me?.business_id) throw { status: 403, code: '42501', message: 'not allowed' };
+    if (!db.tables.conversations.some((c) => c.id === ids.conv)) {
+      db.tables.conversations.push({ id: ids.conv, listing_id: l.id, buyer_business_id: me.business_id, supplier_business_id: l.business_id, created_at: new Date().toISOString(), listing: { id: l.id, title: l.title }, buyer: { id: me.business_id, name: 'Buyer' }, supplier: l.business });
+    }
+    return ids.conv;
+  };
+  db.rpc.mark_conversation_read = () => null;
+  db.rpc.unread_count = () => 0;
+}

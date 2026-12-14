@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { makeState, installSupabaseMock, signInAs } from './supabase.mjs';
-import { makeApiState, installApiMock, installAgentRpcs } from './api.mjs';
-import { users } from './fixtures.mjs';
+import { makeApiState, installApiMock, installAgentRpcs, installMarketplaceRpcs } from './api.mjs';
+import { users, SUPABASE_ORIGIN } from './fixtures.mjs';
 
 export { expect, users };
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -17,9 +17,23 @@ export const pageExists = (name) => existsSync(join(ROOT, 'public', 'js', 'pages
 
 export const test = base.extend({
   mock: async ({ context }, use) => {
+    // Lowest priority (registered first, so it runs last): nothing may leave the machine. Anything that is not the
+    // local server, a data: URL or a mocked host is aborted and recorded, and the test fails below.
+    const escaped = [];
+    await context.route('**/*', (route) => {
+      const u = new URL(route.request().url());
+      if (['localhost', '127.0.0.1'].includes(u.hostname) || !/^https?:$/.test(u.protocol)) return route.fallback();
+      escaped.push(route.request().method() + ' ' + route.request().url());
+      return route.abort('blockedbyclient');
+    });
     const db = makeState();
     const api = makeApiState();
+    // The browser config is always the dummy one, whoever built public/config.js last (other agents rebuild it with
+    // their own dummy project). Registered after the catch-all so it wins.
+    await context.route('**/config.js', (route) => route.fulfill({ contentType: 'text/javascript', headers: { 'cache-control': 'no-store' },
+      body: `export const SUPABASE_URL = ${JSON.stringify(SUPABASE_ORIGIN)};\nexport const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";\nexport const BUILD_ID = "e2e";\n` }));
     installAgentRpcs(db, api);
+    installMarketplaceRpcs(db);
     await installSupabaseMock(context, db);
     await installApiMock(context, api, db);
     const mock = {
@@ -30,6 +44,8 @@ export const test = base.extend({
       apiCalls: (name) => api.calls.filter((c) => c.path === `/api/${name}`),
     };
     await use(mock);
+    expect(escaped, 'requests that tried to reach the real network (every external host must be mocked)').toEqual([]);
+    expect([...(db.hosts ?? [])].filter((o) => o !== SUPABASE_ORIGIN), 'Supabase host other than the one in config.js/mocks').toEqual([]);
     expect(api.forbidden, 'the app must never call Claude, GitHub, BLS or Open-Meteo directly').toEqual([]);
     expect(db.unhandled, 'unmocked Supabase calls (add a mock or fix the page)').toEqual([]);
   },
