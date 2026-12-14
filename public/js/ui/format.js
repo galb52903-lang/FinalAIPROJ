@@ -33,6 +33,7 @@ export const UNITS = Object.freeze([
   { value: 'cubic_yards', label: 'cubic yards', one: 'cubic yard' },
   { value: 'linear_ft', label: 'linear ft', one: 'linear ft' },
   { value: 'sq_ft', label: 'sq ft', one: 'sq ft' },
+  { value: 'each', label: 'each', one: 'each' },
 ]);
 
 export const DISTANCES = Object.freeze([

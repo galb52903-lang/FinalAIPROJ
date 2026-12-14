@@ -14,7 +14,7 @@ export class FakeEl {
     }
   }
   append(...kids) { for (const k of kids.flat(Infinity)) { if (k === null || k === undefined || k === false) continue; const node = typeof k === 'object' ? k : new FakeText(String(k)); node.parent = this; this.children.push(node); } }
-  prepend(k) { k.parent = this; this.children.unshift(k); }
+  prepend(k) { if (!k) return; k.parent = this; this.children.unshift(k); }
   get textContent() { return this.children.map((c) => c.textContent).join('') + (this._text ?? ''); }
   set textContent(v) { this.children = []; this._text = String(v); }
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }

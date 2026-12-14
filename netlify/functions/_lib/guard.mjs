@@ -64,7 +64,7 @@ export function makeGuard(deps, env = process.env) {
         const count = await d.bumpUsage(claims.sub, usage);
         if (count > max) return { error: error(429, 'rate_limited', `You’ve reached today’s limit (${max}). Try again tomorrow.`) };
       } catch (err) {
-        return { error: err?.code ? pgError(err) : error(503, 'unavailable', 'We can’t check your usage right now. Try again in a moment.') };
+        return { error: ['42501', '28000', '54000'].includes(err?.code) ? pgError(err) : error(503, 'unavailable', 'We can’t check your usage right now. Try again in a moment.') };
       }
     }
     return { user: { id: claims.sub, role: profile.role, businessId: profile.business_id ?? null }, supabase: d.supabase, token };

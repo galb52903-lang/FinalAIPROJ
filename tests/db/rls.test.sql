@@ -663,4 +663,91 @@ set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000
 do $$ begin perform t.eq(t.n($q$ select * from public.audit_log where action = 'ai_hazard' $q$), 0::bigint, '15n member cannot read the audit log'); end $$;
 reset role;
 
+-- ===== 16. Review fixes (migration 9) =====
+-- 16a-d: whitespace normalization in the hazard prescreen.
+do $$ begin
+  perform t.eq(public.listing_text_needs_review(E'spray\ncan of paint'), true, '16a newline inside a keyword');
+  perform t.eq(public.listing_text_needs_review('used  oil'), true, '16b double space inside a keyword');
+  perform t.eq(public.listing_text_needs_review(E'used\t \r\n oil'), true, '16c mixed whitespace');
+  perform t.eq(public.listing_text_needs_review('used oil'), true, '16d single space still works');
+  perform t.eq(public.listing_text_needs_review('clean wood pallets'), false, '16e clean text passes');
+  perform t.eq(public.listing_text_needs_review(null), false, '16f null passes');
+  perform t.eq(public.listing_text_needs_review('sprayed cannon'), false, '16g no false match inside words');
+end $$;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+insert into public.listings (business_id, status, category, title, quantity, unit, not_hazardous_declared)
+values (t.bid('Beta Builders'), 'published', 'other', E'Cleaning spray\ncan lot', 1, 'pieces', true);
+do $$ begin perform t.eq((select status from public.listings where title like 'Cleaning spray%'), 'pending_review', '16h trigger catches a multi-line keyword'); end $$;
+reset role;
+
+-- 16i-n: report abuse. Beta publishes 11 listings (inserted by the owner role); user d02 (Old Hand Co) reports.
+insert into public.listings (business_id, status, category, title, quantity, unit, not_hazardous_declared)
+select t.bid('Beta Builders'), 'published', 'wood', 'Rep target ' || g, 1, 'pieces', true from generate_series(1, 11) g;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select t.fails($q$ insert into public.listing_reports (listing_id, reason) values (t.lid('Rep target 1'), 'spam') $q$, '42501', '16i cannot report your own business listing');
+do $$ begin perform t.eq(t.n('select * from public.listing_reports where listing_id = t.lid(''Rep target 1'')'), 0::bigint, '16j nothing was inserted'); end $$;
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000d02';
+do $$ declare i int; begin
+  for i in 1..10 loop
+    insert into public.listing_reports (listing_id, reason) values (t.lid('Rep target ' || i), 'spam');
+  end loop;
+end $$;
+select t.fails($q$ insert into public.listing_reports (listing_id, reason) values (t.lid('Rep target 11'), 'spam') $q$, '54000', '16k eleventh report in a day is refused');
+do $$ begin
+  begin
+    insert into public.listing_reports (listing_id, reason) values (t.lid('Rep target 11'), 'spam');
+  exception when sqlstate '54000' then
+    perform t.eq(left(sqlerrm, 18), 'report_limit_daily', '16l error message prefix for the UI');
+  end;
+end $$;
+reset role;
+-- Reports older than a day stop counting.
+update public.listing_reports set created_at = now() - interval '2 days' where reporter_id = '00000000-0000-0000-0000-000000000d02';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000d02';
+insert into public.listing_reports (listing_id, reason) values (t.lid('Rep target 11'), 'spam');
+reset role;
+do $$ begin perform t.eq((select count(*) from public.listing_reports where listing_id = t.lid('Rep target 11')), 1::bigint, '16m rolling 24 hours'); end $$;
+
+-- 16n-t: my_listing_review_notes().
+set role anon; set request.jwt.claim.sub = ''; set request.jwt.claims = '{}';
+select t.fails($q$ select * from public.my_listing_review_notes() $q$, '42501', '16n anon cannot call it');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ff'; set request.jwt.claims = '{"is_anonymous": true}';
+select t.fails($q$ select * from public.my_listing_review_notes() $q$, '28000', '16o anonymous sign-in refused');
+reset role; set request.jwt.claims = '{}';
+-- Admin rejects, then (after the listing is queued again) publishes: the latest decision wins.
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+select public.review_listing(t.lid('Beta st pending'), 'reject', 'Needs a clearer photo');
+select public.review_listing(t.lid('Beta ai flag target'), 'publish', 'Looks fine');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  perform t.eq((select decision from public.my_listing_review_notes() where listing_id = t.lid('Beta st pending')), 'reject', '16p supplier sees the rejection');
+  perform t.eq((select note from public.my_listing_review_notes() where listing_id = t.lid('Beta st pending')), 'Needs a clearer photo', '16q supplier sees the note');
+  perform t.eq((select decision from public.my_listing_review_notes() where listing_id = t.lid('Beta ai flag target')), 'publish', '16r publish decision listed');
+  perform t.eq((select count(*) from public.my_listing_review_notes() where decision not in ('publish', 'reject')), 0::bigint, '16s only review decisions are returned');
+end $$;
+reset role;
+update public.listings set status = 'pending_review' where title = 'Beta st pending';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+select public.review_listing(t.lid('Beta st pending'), 'publish', 'Photo replaced');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  perform t.eq((select count(*) from public.my_listing_review_notes() where listing_id = t.lid('Beta st pending')), 1::bigint, '16t one row per listing');
+  perform t.eq((select note from public.my_listing_review_notes() where listing_id = t.lid('Beta st pending')), 'Photo replaced', '16u the latest decision wins');
+  perform t.eq((select count(*) from public.my_listing_review_notes() where listing_id = t.lid('Beta ai flag draft')), 0::bigint, '16v ai_hazard audit rows are not exposed');
+end $$;
+reset role;
+-- Another business sees none of Beta's decisions.
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+do $$ begin perform t.eq((select count(*) from public.my_listing_review_notes()), 0::bigint, '16w other business sees no decisions'); end $$;
+reset role;
+do $$ begin
+  perform t.eq(has_function_privilege('anon', 'public.my_listing_review_notes()', 'EXECUTE'), false, '16x anon no execute');
+  perform t.eq(has_function_privilege('public', 'public.my_listing_review_notes()', 'EXECUTE'), false, '16y public no execute');
+  perform t.eq(has_function_privilege('authenticated', 'public.my_listing_review_notes()', 'EXECUTE'), true, '16z authenticated can execute');
+end $$;
+
 select 'ALL DB TESTS PASSED' as result;

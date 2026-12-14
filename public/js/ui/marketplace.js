@@ -54,7 +54,7 @@ export function insightBlock(insight, { asOf } = {}) {
     box.append(h('p', { class: 'text-footnote text-secondary' },
       `Producer price trend: ${sign}${pct.toFixed(1)}% over 12 months`,
       match === 'proxy' ? ' (related commodity)' : '',
-      asOf ? `, prices as of ${asOf}` : ''));
+      asOf ? `, prices as of ${asOf}, preliminary` : ''));
   }
   return box;
 }

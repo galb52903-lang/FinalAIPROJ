@@ -48,8 +48,10 @@ export const identify = {
   success: { status: 200, body: { draft, status: 'draft', lowConfidence: false } },
   lowConfidence: { status: 200, body: { draft: { ...draft, uncertain_fields: ['condition', 'estimated_quantity'] }, status: 'draft', lowConfidence: true } },
   hazard: { status: 200, body: { draft: { ...draft, title: 'Steel drums (estimated)', category: 'other', hazard_flag: true }, status: 'pending_review', lowConfidence: false } },
-  rateLimited: { status: 429, body: { error: 'rate_limited', message: 'You have reached today\u2019s limit for photo identification.' } },
-  unavailable: { status: 503, body: { error: 'unavailable', message: 'Photo identification is unavailable right now.' } },
+  rateLimited: { status: 429, headers: { 'retry-after': String(6 * 3600) }, body: { error: 'rate_limited', message: 'Daily limit reached.', resets_at: '2026-12-15T00:00:00.000Z' } },
+  unavailable: { status: 503, body: { error: 'ai_unavailable', message: 'Photo identification is unavailable right now.' } },
+  forbidden: { status: 403, body: { error: 'forbidden', message: 'That photo is not in your listing folder.' } },
+  notFound: { status: 404, body: { error: 'not_found', message: 'A photo could not be found.' } },
 };
 
 // ---- Agents ----

@@ -34,7 +34,7 @@ export default async function render(root, { query = {}, profile } = {}) {
   const minQty = field({ id: 'bqty', label: 'Minimum quantity', value: '', hint: 'Leave empty to see any amount.', attrs: { inputmode: 'decimal' } });
   const unit = select({ id: 'bunit', label: 'Unit', options: [{ value: '', label: 'Any unit' }, ...UNITS.map((u) => ({ value: u.value, label: u.label }))] });
   const dist = select({ id: 'bdist', label: 'Distance', value: origin ? '50' : '', options: DISTANCES });
-  const place = field({ id: 'bplace', label: 'City or ZIP', value: origin?.label || '', hint: 'Distances are straight-line, not driving.', attrs: { autocomplete: 'postal-code', enterkeyhint: 'search' } });
+  const place = field({ id: 'bplace', label: 'City or ZIP', value: origin?.label || '', hint: 'Distances are straight-line and approximate: a ZIP code counts as the middle of its city.', attrs: { autocomplete: 'postal-code', enterkeyhint: 'search' } });
   const locate = button({ label: 'Use my location', variant: 'plain', icon: 'info', onClick: useLocation });
   const search = button({ label: 'Search', type: 'submit', full: true });
 

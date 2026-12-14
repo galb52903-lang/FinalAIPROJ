@@ -135,3 +135,15 @@ export async function flagListingHazard(listingId, reason) {
   const { error } = await getClient().rpc('flag_listing_hazard', { p_listing_id: listingId, p_reason: reason ?? null });
   if (error) fail(error);
 }
+
+/**
+ * The reviewer's latest decision for each of my business's listings (rpc my_listing_review_notes).
+ * Returns { [listing_id]: { decision: 'publish' | 'reject', note: string | null, decided_at: string } }.
+ */
+export async function myReviewNotes() {
+  const { data, error } = await getClient().rpc('my_listing_review_notes');
+  if (error) fail(error);
+  const notes = {};
+  for (const r of data || []) notes[r.listing_id] = { decision: r.decision, note: r.note, decided_at: r.decided_at };
+  return notes;
+}
