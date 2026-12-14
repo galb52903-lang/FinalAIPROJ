@@ -1,0 +1,43 @@
+(node:1684) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{
+  "version": "v1",
+  "warnings": [
+    "Unable to get Catalog Data for series WPU0661",
+    "Series does not exist for Series WPU0661"
+  ],
+  "series": [
+    {
+      "series_id": "WPU1012",
+      "latest": {
+        "period": "2026-M10",
+        "value": 593.62,
+        "preliminary": true
+      },
+      "change_12m_pct": 14.8
+    },
+    {
+      "series_id": "WPU081",
+      "latest": {
+        "period": "2026-M10",
+        "value": 275.584,
+        "preliminary": true
+      },
+      "change_12m_pct": 6.4
+    },
+    {
+      "series_id": "WPU0912",
+      "latest": {
+        "period": "2026-M10",
+        "value": 263.456,
+        "preliminary": true
+      },
+      "change_12m_pct": 23.9
+    },
+    {
+      "series_id": "WPU0661",
+      "latest": null,
+      "change_12m_pct": null
+    }
+  ]
+}

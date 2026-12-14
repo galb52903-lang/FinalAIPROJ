@@ -21,7 +21,7 @@ Sending photos through Storage, not in the function request body, avoids Netlify
 | Endpoint | `POST https://api.anthropic.com/v1/messages` with headers `x-api-key` and `anthropic-version`. Use the official SDK, which sets both. |
 | Image formats | JPEG, PNG, GIF (first frame only), WebP |
 | Max image size (Claude API) | 10 MB per image, 8000 × 8000 px. A stricter size limit applies above 20 images per request; keeping images at or under 3,000 px avoids it. |
-| Recommended size | About 1568 px on the long edge for standard models |
+| Recommended size | About 1568 px on the long edge for standard models. Claude 4.7 and later, including the 5.5 models, use a high-resolution tier of up to 2576 px and 4,784 image tokens. Circlo keeps 1568 px to control cost and storage. |
 | Image token cost | `⌈width/28⌉ × ⌈height/28⌉` tokens. For 1568 × 1176 that is 56 × 42 = 2,352 tokens. |
 | Image sources | `base64`, `url`, or `file` (Files API) |
 | Structured output | `output_config: { format: { type: "json_schema", schema: {...} } }`. The answer is a text block holding JSON that matches the schema. No beta header is needed. |

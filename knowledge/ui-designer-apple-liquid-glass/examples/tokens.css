@@ -1,0 +1,42 @@
+/* Worked example: Circlo design tokens and the ONE place Liquid Glass is used (the tab bar).
+   Values are the ones verified by contrast-check.mjs (2026-12-14). */
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --text-body: 1.0625rem;      /* 17 px: HIG default body size */
+  --text-min: 0.6875rem;       /* 11 px: HIG minimum; captions only */
+  --color-text: #111827;
+  --color-text-secondary: #374151;  /* was #4b5563 in v1: failed 4.5:1 on glass over dark photos */
+  --color-accent: #0f766e;
+  --color-on-accent: #ffffff;
+  --color-surface: #ffffff;         /* content layer: standard, opaque surfaces */
+  --color-grouped-bg: #f2f2f7;
+  --glass-fill: rgb(255 255 255 / 0.8);      /* regular glass, verified */
+  --glass-fill-reduced: rgb(255 255 255 / 0.94);
+  --target: 44px;                   /* HIG minimum control size */
+  --radius-card: 14px;
+  --tabbar-h: 64px;
+}
+
+/* Functional layer: Liquid Glass-style tab bar (navigation floats above content). */
+.tabbar {
+  position: fixed; inset: auto 12px calc(12px + env(safe-area-inset-bottom)) 12px;
+  height: var(--tabbar-h); border-radius: 32px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+}
+.tabbar a { min-width: var(--target); min-height: var(--target); font-size: var(--text-min); color: var(--color-text); }
+.tabbar a[aria-current="page"] { color: var(--color-accent); }
+
+/* Fallbacks: no backdrop-filter, or the user asked for less transparency. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tabbar { background: var(--glass-fill-reduced); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .tabbar { background: var(--glass-fill-reduced); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Content layer: NOT glass (HIG: "Don't use Liquid Glass in the content layer"). */
+.listing-card { background: var(--color-surface); border-radius: var(--radius-card); color: var(--color-text); }
+main { padding-bottom: calc(var(--tabbar-h) + 24px); scroll-padding-bottom: calc(var(--tabbar-h) + 24px); } /* WCAG 2.4.11 */
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

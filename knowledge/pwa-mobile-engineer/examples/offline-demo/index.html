@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Circlo – Browse</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#0f766e">
+</head>
+<body>
+  <main>
+    <h1>Browse surplus materials</h1>
+    <p id="banner" role="status" hidden>You are offline, showing saved results.</p>
+    <ul id="results"></ul>
+    <!-- Rear camera on phones, file picker elsewhere (MDN: capture attribute). -->
+    <label>Photo of the material <input type="file" accept="image/*" capture="environment"></label>
+    <button id="install" hidden>Install Circlo</button>
+    <p id="ios-hint" hidden>To install: tap Share, then Add to Home Screen.</p>
+  </main>
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+    const show = () => { document.getElementById('banner').hidden = navigator.onLine; };
+    addEventListener('online', show); addEventListener('offline', show); show();
+    fetch('/api/listings.json').then((r) => r.json()).then((items) => {
+      // Listing text comes from users: render it as text, never as HTML.
+      document.getElementById('results').replaceChildren(...items.map((i) => Object.assign(document.createElement('li'), { textContent: i.title })));
+    }).catch(() => {});
+    // Chromium only and non-standard (MDN): an enhancement, never required.
+    let deferred;
+    addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; document.getElementById('install').hidden = false; });
+    document.getElementById('install').onclick = () => deferred?.prompt();
+    // iOS has no install prompt: show the Add to Home Screen hint instead.
+    const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
+    document.getElementById('ios-hint').hidden = !iOS;
+  </script>
+</body>
+</html>

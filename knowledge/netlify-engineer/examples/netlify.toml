@@ -1,0 +1,35 @@
+# Worked example: Circlo's netlify.toml (file-based configuration, docs.netlify.com, 2026-12-14).
+# Static site in public/, functions in netlify/functions/. No build step is needed for plain HTML/JS;
+# the command generates public/agents.json from .claude/agents/*.md for the Agent Console.
+
+[build]
+  publish = "public"
+  command = "node scripts/build-agents-json.mjs"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# Background mode (15 min, returns 202). Same effect as `export const config = { background: true }`.
+[functions.agent-propose]
+  background = true
+
+# Scheduled: cron in UTC; "@daily" = "0 0 * * *". Scheduled functions have a 30 s limit and no payload.
+[functions.refresh-prices]
+  schedule = "@daily"
+
+# Friendly API paths.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200
+
+# Headers can also live in public/_headers (see the security engineer's example).
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[dev]
+  port = 8888
+  publish = "public"

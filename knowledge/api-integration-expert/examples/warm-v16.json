@@ -1,0 +1,132 @@
+{
+  "source": "https://www.epa.gov/system/files/documents/2023-12/warm_v16.xls",
+  "version": "WARM v16 (December 2023)",
+  "units": "MTCO2E per short ton",
+  "factors": {
+    "Steel Cans": {
+      "source_reduction": -3.027471662360841,
+      "recycling": -1.8320754180112897,
+      "landfilling": 0.020254519141196047
+    },
+    "Copper Wire": {
+      "source_reduction": -6.721928991959251,
+      "recycling": -4.488828491750301,
+      "landfilling": 0.020254519141196047
+    },
+    "Glass": {
+      "source_reduction": -0.530820874316884,
+      "recycling": -0.2760901764592596,
+      "landfilling": 0.020254519141196047
+    },
+    "HDPE": {
+      "source_reduction": -1.4192980914359248,
+      "recycling": -0.7584501948193252,
+      "landfilling": 0.020254519141196047
+    },
+    "LDPE": {
+      "source_reduction": -1.795508578745541,
+      "recycling": null,
+      "landfilling": 0.020254519141196047
+    },
+    "PET": {
+      "source_reduction": -2.1729152901086737,
+      "recycling": -1.0357206316437553,
+      "landfilling": 0.020254519141196047
+    },
+    "Corrugated Containers": {
+      "source_reduction": -5.575208316082944,
+      "recycling": -3.1353369086789917,
+      "landfilling": 0.18162984857485934
+    },
+    "Dimensional Lumber": {
+      "source_reduction": -2.1129433194407268,
+      "recycling": -1.6595759283861717,
+      "landfilling": -0.9234079689171634
+    },
+    "Medium-density Fiberboard": {
+      "source_reduction": -3.0454111003886863,
+      "recycling": null,
+      "landfilling": -0.8538867821502174
+    },
+    "Structural Steel": {
+      "source_reduction": -1.6682402580960147,
+      "recycling": -1.9288102239875635,
+      "landfilling": 0.020254519141196047
+    },
+    "Mixed Paper (general)": {
+      "source_reduction": -6.073726868064406,
+      "recycling": -3.5455235990647034,
+      "landfilling": 0.07470296200674445
+    },
+    "Mixed Metals": {
+      "source_reduction": -3.6490566431171434,
+      "recycling": -4.39116067379307,
+      "landfilling": 0.020254519141196047
+    },
+    "Mixed Plastics": {
+      "source_reduction": -1.8734007624310425,
+      "recycling": -0.9255234067519946,
+      "landfilling": 0.020254519141196047
+    },
+    "Carpet": {
+      "source_reduction": -3.6831269309259898,
+      "recycling": -2.381600180016837,
+      "landfilling": 0.020254519141196047
+    },
+    "Clay Bricks": {
+      "source_reduction": -0.2668114816487859,
+      "recycling": null,
+      "landfilling": 0.020254519141196047
+    },
+    "Concrete": {
+      "source_reduction": null,
+      "recycling": -0.007991560669099028,
+      "landfilling": 0.020254519141196047
+    },
+    "Tires": {
+      "source_reduction": -4.298811233074533,
+      "recycling": -0.37630348405859365,
+      "landfilling": 0.020254519141196047
+    },
+    "Asphalt Shingles": {
+      "source_reduction": -0.18994168948972495,
+      "recycling": -0.08987534641693365,
+      "landfilling": 0.020254519141196047
+    },
+    "Drywall": {
+      "source_reduction": -0.21543021258138986,
+      "recycling": 0.02608665626869755,
+      "landfilling": -0.061041329359337294
+    },
+    "Fiberglass Insulation": {
+      "source_reduction": -0.377296630111613,
+      "recycling": null,
+      "landfilling": 0.020254519141196047
+    },
+    "Vinyl Flooring": {
+      "source_reduction": -0.5834375357203866,
+      "recycling": null,
+      "landfilling": 0.020254519141196047
+    },
+    "Wood Flooring": {
+      "source_reduction": -4.112919990262885,
+      "recycling": -3.6849344170172293,
+      "landfilling": -0.8592610862888036
+    },
+    "Aluminum Ingot": {
+      "source_reduction": -7.477284567446883,
+      "recycling": -7.203664917822339,
+      "landfilling": 0.020254519141196047
+    },
+    "PP": {
+      "source_reduction": -1.5248004300239186,
+      "recycling": -0.7937483912033478,
+      "landfilling": 0.020254519141196047
+    },
+    "PVC": {
+      "source_reduction": -1.9251482239214053,
+      "recycling": null,
+      "landfilling": 0.020254519141196047
+    }
+  }
+}

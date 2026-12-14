@@ -1,0 +1,3 @@
+33139 => {"query":"33139","label":"Miami Beach, Florida","county":"Miami-Dade County","lat":25.79065,"lon":-80.13005,"timezone":"America/New_York"}
+Fort Lauderdale => {"query":"fort lauderdale","label":"Fort Lauderdale, Florida","county":"Broward","lat":26.12231,"lon":-80.14338,"timezone":"America/New_York"}
+zzzz-no-such-place => null

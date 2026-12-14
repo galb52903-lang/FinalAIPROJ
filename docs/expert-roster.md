@@ -32,7 +32,7 @@ See [README](README.md) for the research these roles rely on.
 | 9 | `pwa-mobile-engineer` | Makes Circlo installable and usable on iPhone and Android: manifest, service worker, offline states, camera capture | 03 |
 | 10 | `security-engineer` | Threat-models the app, owns the auth and role checks, secrets handling, path allow-list, headers and rate limits | 05, 06 |
 | 11 | `agent-console-engineer` | Builds the Agents page: the agent list, streaming chat, background proposals, diff view and atomic GitHub commits on Approve | 05 |
-| 12 | `ui-designer-apple-liquid-glass` (persona **Sable**) | Owns the visual design: Apple-style translucent "liquid glass" surfaces, typography, colour, icons and components, with readable contrast | 03, 07 |
+| 12 | `ui-designer-apple-liquid-glass` (persona **Sable**) | Owns the visual design: Apple-style Liquid Glass for navigation and controls only (not content), typography, colour, icons and components, with readable contrast | 03, 07 |
 | 13 | `ux-designer-apple-hig` (persona **Wren**) | Owns the flows and information architecture, following Apple's Human Interface Guidelines: browse, list, match, message, review | 01, 06, 07 |
 | 14 | `qa-engineer` | Owns the test strategy and release gate: unit, contract, RLS, function and Playwright tests on phone viewports, plus accessibility scans | 07 |
 | 15 | `netlify-engineer` | Owns `netlify.toml`, function configuration (background and scheduled), environment variables, headers, deploys and the credit budget | 04, 05 |

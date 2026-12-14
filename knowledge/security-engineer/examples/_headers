@@ -1,0 +1,10 @@
+# Worked example: public/_headers for Circlo (Netlify headers file syntax: a path, then indented headers).
+# Replace YOUR-PROJECT with the real Supabase project ref. Keep the list of hosts as short as possible.
+# OWASP CSP Cheat Sheet: frame-ancestors replaces the older X-Frame-Options header; object-src 'none' when embeds are not needed.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://YOUR-PROJECT.supabase.co data: blob:; connect-src 'self' https://YOUR-PROJECT.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), geolocation=(self), microphone=()
+/sw.js
+  Cache-Control: no-cache

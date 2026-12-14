@@ -19,6 +19,7 @@ Circlo is a B2B marketplace, delivered as an installable PWA on Netlify, for sur
 - `docs/01` to `docs/07`: the research, one topic per file, with sources.
 - `docs/decisions/`: accepted decisions 0001 to 0009. Follow them; propose changes instead of making them.
 - `docs/expert-roster.md`: who does what, and which skills each agent has.
+- `knowledge/<agent>/`: each agent's own notes from official docs and its worked examples. Agents read their folder before answering (see `knowledge/README.md`).
 
 ## The team
 
