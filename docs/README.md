@@ -15,6 +15,7 @@ Research date: 2026-12-14. Every file lists its sources (official docs, read on 
 | 5 | [05-agent-console-and-security.md](05-agent-console-and-security.md) | Agents page, chat streaming, background proposals, atomic GitHub commits, security rules, environment variables |
 | 6 | [06-trust-safety-compliance.md](06-trust-safety-compliance.md) | RCRA hazardous waste, prohibited items, verification, abuse limits, privacy |
 | 7 | [07-testing-and-accessibility.md](07-testing-and-accessibility.md) | Unit, contract, RLS, function and Playwright tests; WCAG 2.2 AA |
+| – | [expert-roster.md](expert-roster.md) | The 15 expert agents, their jobs, and the 17 skills they share |
 
 ## Key findings that shape the design
 
