@@ -6,7 +6,7 @@ Retrieved 2026-12-14. Sources are listed at the end.
 
 ## What the page does
 
-1. **List agents.** At build time, a script reads every `.claude/agents/*.md` file. It takes `name`, `description` and `model` from the frontmatter (Claude Code subagent fields: `name` and `description` are required; `model` can be `sonnet`, `opus`, `haiku`, `fable`, a full model ID or `inherit`) and the personality from the body. It writes `agents.json` into the deploy. The `agents` function serves it to super admins only.
+1. **List agents.** At build time, a script reads every `.claude/agents/*.md` file. It takes `name`, `description` and `model` from the frontmatter (Claude Code subagent fields: `name` and `description` are required; `model` can be `sonnet`, `opus`, `haiku`, `fable`, a full model ID or `inherit`) and the personality from the body. It writes `agents.json` to `netlify/functions/_generated/`, bundled with the functions, **not** into `public/`: public files can be downloaded by anyone. The `agents` function serves it to super admins only.
 2. **Chat.** `POST /api/agent-chat {agent, messages}`. The function builds the system prompt from the agent's file and its `knowledge/<agent>/` folder, maps the alias to an API model ID, and streams the Claude response back as server-sent events.
 3. **Propose.** When the user asks for a change, `POST /api/agent-propose` starts a **background function**. It asks the agent, using a tool definition, for a list of `{path, new_content}` edits. It checks them against the path allow-list, stores a diff in `agent_proposals`, and sets the status to `ready`. The browser polls the status.
 4. **Approve.** The user reviews the diff and clicks Approve. `POST /api/agent-approve {proposal_id}` re-checks everything and commits the files to `main` as one commit. Netlify then builds and deploys.
@@ -21,7 +21,7 @@ Retrieved 2026-12-14. Sources are listed at the end.
 | `fable` | `claude-fable-5-2` | $8 / $40 |
 | `inherit` or missing | `claude-sonnet-5-5` (Circlo default) | |
 
-Keep this table in one config file, because model IDs change.
+Keep this table in one file, `netlify/functions/_lib/models.mjs`. Model IDs change, and `data/*.json` is not the place: agents may edit that folder (decision 0007), and a bad model ID would break every agent call.
 
 ## Long jobs within Netlify's limits
 
@@ -66,21 +66,23 @@ Fine-grained tokens need **Contents: read and write** on the repository for thes
    - Permissions: **Contents: Read and write** (Metadata: read is added automatically). Nothing else.
    - Set an expiration (for example 90 days). GitHub also removes tokens that go unused for a year.
 4. **Agents can only change an allow-list of paths.** The approve function re-checks every path; it does not trust the proposal record.
-   - Allowed: `public/**` (except `public/_headers`), `docs/**`, `knowledge/**`, `data/*.json`, `tests/**`.
-   - Denied: `netlify/functions/**`, `netlify.toml`, `.github/**`, `.claude/**`, `supabase/**`, `package.json`, lockfiles and any path containing `..`.
+   - Allowed: `public/**` (except `public/_headers` and `public/sw.js`), `docs/**`, `knowledge/**`, `data/*.json`, `tests/**`.
+   - Denied: `public/_headers`, `public/sw.js`, `netlify/functions/**`, `netlify.toml`, `.github/**`, `.claude/**`, `supabase/**`, `package.json`, lockfiles and any path containing `..`.
+   - `public/sw.js` is denied by decision 0011: a bad service worker would be cached on users' phones and is hard to undo.
    - Function code is denied on purpose. An agent that could edit a function could make it print environment variables, so function changes go through a human in Claude Code instead.
    - Limits: at most 10 files and 200 KB per proposal.
 5. **Rate and spend limits.**
-   - Per-user daily counters in `ai_usage`, for example 10 AI identifications, 50 agent chat turns and 10 proposals.
+   - Per-user daily counters in `ai_usage`: 10 AI identifications (30 for verified businesses, decision 0006), and for the super admin 50 agent chat turns and 10 proposals a day (decision 0012).
+   - The counters are incremented by `bump_ai_usage(kind)`, a narrow `security definer` function called with the user's JWT (decision 0010). Nothing uses the Supabase secret key.
    - The Anthropic API key belongs to a **separate workspace with a low monthly spend limit**. Claude workspaces can have their own spend and rate limits.
-   - Netlify Free has 300 credits a month and each production deploy costs 15, so cap approvals at, for example, 5 a day.
+   - Netlify Free has 300 credits a month and each production deploy costs 15, so the super admin gets **at most 12 approvals per calendar month** (decision 0012). The Agents page shows a counter, for example "7 of 12 approvals used this month", and the approve function counts `audit_log` rows with action `approve` before committing.
 6. **Approve is an explicit, logged action.**
    - The diff shown is the exact content that will be committed.
    - The proposal is approved once; repeat clicks do nothing.
    - The commit message names the agent, the user and the proposal.
    - An `audit_log` row is written.
    - Deploy Previews are turned off, so only `main` builds.
-7. **Headers.** `public/_headers` sets a Content Security Policy:
+7. **Headers.** Static files get their headers from `public/_headers`, not `netlify.toml`. Each function sets its own response headers (`content-type`, `cache-control: no-store`). `public/_headers` sets a Content Security Policy:
    - `connect-src` lists only the site itself and the Supabase project host,
    - `frame-ancestors 'none'`,
    - `X-Content-Type-Options: nosniff`,
@@ -104,6 +106,8 @@ Netlify's basic site-wide password protection is a Pro-plan feature. On credit-b
 | `GITHUB_REPO` | No | Functions | `owner/repo`, so the token is only ever used on this repo |
 | `BLS_API_KEY` | Yes (optional) | Functions | BLS API v2; without it v1 is used |
 | `AGENTS_ENABLED` | No | Functions | Kill switch |
+
+There is **no Supabase secret key** variable: functions write function-only tables through `security definer` RPCs with the caller's JWT (decision 0010). Do not add one.
 
 ## Sources
 

@@ -60,11 +60,16 @@ test('paths outside the allow-list are rejected before any GitHub call', async (
 
 test('allow-list rules', () => {
   assert.deepEqual(checkPaths([{ path: 'public/app.css', content: '' }, { path: 'data/match-weights.json', content: '' }]), []);
-  for (const p of ['public/_headers', 'netlify.toml', '.claude/agents/x.md', 'supabase/migrations/1.sql',
+  for (const p of ['public/_headers', 'public/sw.js', 'netlify.toml', '.claude/agents/x.md', 'supabase/migrations/1.sql',
     'docs/../netlify.toml', '/etc/passwd', 'data/sub/x.json', 'package.json']) {
     assert.deepEqual(checkPaths([{ path: p, content: '' }]), [p], p);
   }
   assert.match(checkPaths(Array.from({ length: 11 }, (_, i) => ({ path: `docs/${i}.md`, content: '' })))[0], /too many/);
+});
+
+test('public/sw.js is rejected (decision 0011), other public files are not', () => {
+  assert.deepEqual(checkPaths([{ path: 'public/sw.js', content: '' }]), ['public/sw.js']);
+  assert.deepEqual(checkPaths([{ path: 'public/js/sw.js', content: '' }, { path: 'public/sw.json', content: '' }]), []);
 });
 
 test('SSE stream to text, including max_tokens notice', async () => {

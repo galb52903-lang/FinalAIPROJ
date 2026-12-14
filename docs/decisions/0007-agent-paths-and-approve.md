@@ -1,6 +1,6 @@
 # 0007. Agent path allow-list; Approve commits to main
 
-- **Status:** accepted
+- **Status:** accepted, amended by [0011](0011-no-agent-edits-to-sw.md)
 - **Date:** 2026-12-14
 - **Research:** docs 05
 

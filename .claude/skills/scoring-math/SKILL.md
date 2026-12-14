@@ -10,7 +10,7 @@ description: "Implement and test Circlo's match score, haversine distance, BLS p
 The full spec is in docs/01-use-case-and-scoring.md.
 
 - **Hard filters:** same category; not hazard-flagged; status `published`; distance ≤ max; not expired.
-- **Weights.** These live in data/match-weights.json.
+- **Weights.** These live in `data/match-weights.json` (source and version inside; they add up to 100). Read them from the file, never hard-code them. The table below must match it.
 
   | Factor | Weight |
   | --- | --- |

@@ -6,7 +6,7 @@ Read everything here before answering. Prefer it over memory. Also read `knowled
 | --- | --- |
 | `docs/owasp-authorization-and-llm.md` | Any function, any role check, anything an agent or model can trigger |
 | `docs/owasp-upload-and-csp.md` | Photo upload, `_headers`, CSP |
-| `examples/auth-guard.mjs` | The guard every function uses: token, then role from the DB, then rate limit (401/403/503/429) |
+| `examples/auth-guard.mjs` | The guard every function uses: token, then role from the DB, then the daily limit (401/403/503/429). The AI limit is 10 a day, 30 for verified businesses; usage is counted through the `bump_ai_usage` RPC with the user's JWT |
 | `examples/auth-guard.test.mjs` | Tests for the guard |
 | `examples/_headers` | The model security headers for `public/_headers` |
 

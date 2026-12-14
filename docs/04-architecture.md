@@ -42,8 +42,8 @@ Retrieved 2026-12-14. Sources are listed at the end.
 | Netlify Free plan | 300 credits a month. Production deploy = 15 credits; compute = 10 credits per GB-hour; bandwidth = 20 credits per GB; web requests = 2 credits per 10k | About 20 production deploys a month if nothing else uses credits. **Every Approve in the Agent Console triggers a deploy**, so batch changes. |
 | Netlify password protection | Basic site-wide password needs Pro or above. On credit-based plans it is replaced by project visibility settings. | Use Supabase login and a role check instead (see [05-agent-console-and-security](05-agent-console-and-security.md)) |
 | Supabase Free plan | 500 MB database, 1 GB file storage, 5 GB egress, 50,000 monthly active users, two active free projects; **paused after 1 week of inactivity** | Keep photos small (≤ 1568 px JPEG). Restore the project from the dashboard if it pauses. |
-| Open-Meteo free API | **Non-commercial use only**; under 10,000 calls a day, 5,000 an hour, 600 a minute; CC BY 4.0 attribution | Fine for a class or demo MVP. A commercial launch needs Open-Meteo's paid plan or another geocoder. Cache results in the database. |
-| BLS API | v1 without a key: 25 queries a day, 25 series per query, 10 years. v2 with a free key: 500 queries a day, 50 series, 20 years. Both: 50 requests per 10 s. v2 keys must be renewed yearly. | One scheduled query a day for all series fits v1. `BLS_API_KEY` is optional: add it to use v2 extras (catalog titles, percent changes). |
+| Open-Meteo free API | **Non-commercial use only**; under 10,000 calls a day, 5,000 an hour, 600 a minute; CC BY 4.0 attribution | Fine for a class or demo MVP. A commercial launch needs Open-Meteo's commercial plan (decision 0013). Cache results in the database. |
+| BLS API | v1 without a key: 25 queries a day, 25 series per query, 10 years. v2 with a free key: 500 queries a day, 50 series, 20 years. Both: 50 requests per 10 s. v2 keys must be renewed yearly. | One scheduled query a day for all series fits v1. `BLS_API_KEY` is optional for the MVP: add it to use v2 extras (catalog titles, percent changes). Register a key before a commercial launch (decision 0013). |
 
 ## Data model (Supabase Postgres)
 
@@ -56,11 +56,11 @@ Retrieved 2026-12-14. Sources are listed at the end.
 | `needs` | id, business_id, category, subtype, qty_min, qty_max, unit, max_distance_mi, budget, wanted_by | Read and write by own business only |
 | `conversations` | id, listing_id, buyer_business_id, supplier_business_id | Only the two participating businesses |
 | `messages` | id, conversation_id, sender_id, body, created_at | Read and insert only by participants |
-| `ai_usage` | user_id, day, count | Read own; written only by functions |
-| `geocode_cache` | query, lat, lon, label, fetched_at | Written by functions; read by anyone |
-| `price_index` | series_id, period, value, fetched_at | Written by the scheduled function; read by anyone |
-| `agent_proposals` | id, agent, status, diff, files, created_by, commit_sha | `super_admin` only |
-| `audit_log` | actor, action, target, at | Insert by functions; read by `super_admin` |
+| `ai_usage` | user_id, day, kind, count | Read own; written only through `bump_ai_usage(kind)` (decision 0010) |
+| `geocode_cache` | query, lat, lon, label, fetched_at | Written through a narrow RPC; read by anyone |
+| `price_index` | series_id, period, value, fetched_at | Written through a narrow RPC (see open point in decision 0010); read by anyone |
+| `agent_proposals` | id, agent, status, diff, files, created_by, commit_sha | `super_admin` only; written through RPCs that check the role |
+| `audit_log` | actor, action, target, at | Insert through an RPC; read by `super_admin` |
 
 Supabase rules to follow, from its docs:
 
@@ -68,6 +68,14 @@ Supabase rules to follow, from its docs:
 - Write policies with `(select auth.uid())`. Put grants and RLS in the same migration.
 - A `using (true)` policy for `anon` makes those rows public; use it only for published listings and public business fields.
 - Contact details (email, phone) live in a separate table that only signed-in users can read.
+
+**Function-only tables and the secret key (decision 0010).** `ai_usage`, `geocode_cache`, `price_index`, `agent_proposals` and `audit_log` are written by narrow `security definer` functions:
+
+- `set search_path = ''`, `execute` revoked from `public` and `anon`, granted to `authenticated`,
+- called with the user's own JWT, so no Supabase secret key exists in any function and there is no secret-key environment variable,
+- each does one job, for example `bump_ai_usage(kind)` increments only the caller's own row.
+
+A worked example with tests is in `knowledge/supabase-data-engineer/examples/0002_ai_usage_rpc.sql`.
 
 ## Photos (Supabase Storage)
 
@@ -99,16 +107,31 @@ Stripe Connect is built for marketplaces: it collects payments and pays a portio
 
 ```
 public/                 static PWA (index.html, app JS/CSS, manifest, sw.js, icons)
+public/_headers         CSP and security headers for static files
 netlify/functions/      identify-material, match, geocode, refresh-prices,
                         agents, agent-chat, agent-propose (background), agent-approve
-netlify/functions/_lib/ auth (token + role check), rate-limit, claude, github, supabase
+netlify/functions/_lib/ auth (token + role check), rate-limit, claude, github, supabase,
+                        models.mjs (model alias → API ID map)
+netlify/functions/_generated/  agents.json, built from .claude/agents/*.md at build time
 supabase/migrations/    SQL: tables, RLS policies, storage bucket and policies
 supabase/manual/        promote-super-admin.sql
 data/warm-v16.json      WARM factors used for CO2e
 data/bls-series.json    material category → PPI series mapping
+data/match-weights.json match score weights (see 01-use-case-and-scoring)
 tests/                  unit, contract (recorded fixtures), e2e (Playwright)
-netlify.toml            build, functions, headers (CSP), schedule
+netlify.toml            build, functions, schedule (no headers)
 ```
+
+## Headers, generated files and config: where they live
+
+| Item | Location | Why |
+| --- | --- | --- |
+| CSP and security headers for static files | `public/_headers` | Netlify applies it to files in the publish directory. It is human-reviewed: agents cannot edit it (decision 0007). |
+| Headers for API responses | Each function sets its own (`content-type`, `cache-control: no-store`) | `_headers` does not apply to function responses. |
+| `agents.json` (built from `.claude/agents/*.md`) | `netlify/functions/_generated/` | Files in `public/` can be downloaded by anyone. The `agents` function reads this file and serves it to super admins only. |
+| Model alias to API ID map | `netlify/functions/_lib/models.mjs` | Agents may edit `data/*.json` (decision 0007). A bad model ID there would break every agent call, so the map stays in code that only a human changes. |
+
+`netlify.toml` holds the build command, function settings and the schedule. It does **not** hold headers.
 
 ## Sources
 

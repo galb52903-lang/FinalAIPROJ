@@ -1,6 +1,7 @@
 # Worked example: Circlo's netlify.toml (file-based configuration, docs.netlify.com, 2026-12-14).
 # Static site in public/, functions in netlify/functions/. No build step is needed for plain HTML/JS;
-# the command generates public/agents.json from .claude/agents/*.md for the Agent Console.
+# the command generates netlify/functions/_generated/agents.json from .claude/agents/*.md for the Agent Console
+# (not public/: public files can be downloaded by anyone).
 
 [build]
   publish = "public"
@@ -24,11 +25,8 @@
   to = "/.netlify/functions/:splat"
   status = 200
 
-# Headers can also live in public/_headers (see the security engineer's example).
-[[headers]]
-  for = "/sw.js"
-  [headers.values]
-    Cache-Control = "no-cache"
+# Headers (CSP, nosniff, the no-cache rule for /sw.js) live in public/_headers, not here.
+# See the security engineer's example. Functions set their own response headers.
 
 [dev]
   port = 8888

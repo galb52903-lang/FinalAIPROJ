@@ -70,7 +70,7 @@ A buyer posts a **need**: category and subtype, minimum and maximum quantity, un
 | Supplier trust | 5 | verified business = 1.0, email-verified only = 0.5 |
 | Timing | 5 | 1.0 if pickup is available before the wanted-by date, else 0.3 |
 
-`score = round(sum(weight × factor))`. The match card shows the top three factors as plain reasons, for example "Same material (HDPE)", "12 miles away" and "Within your budget". Weights live in one config file, so the matching engineer can tune them without changing code.
+`score = round(sum(weight × factor))`. The match card shows the top three factors as plain reasons, for example "Same material (HDPE)", "12 miles away" and "Within your budget". The weights live in one config file, [`data/match-weights.json`](../data/match-weights.json) (with its source and version), so the matching engineer can tune them without changing code. The `scoring-math` skill points to the same file. The table above and the file must agree: the weights add up to 100.
 
 **Haversine distance** (Earth radius 3,958.8 miles):
 
@@ -85,7 +85,7 @@ Coordinates come from the Open-Meteo Geocoding API, which accepts a city name or
 
 The BLS Producer Price Index (PPI) is an **index**, not a price in dollars. It tells you whether a material's market is rising or falling, not what a ton is worth. The price insight therefore combines two signals:
 
-1. **Market trend (BLS PPI).** The percent change of the material's PPI over 12 months, for example "Iron and steel scrap prices +8% over 12 months". This is refreshed once a day by a scheduled function and cached.
+1. **Market trend (BLS PPI).** The percent change of the material's PPI over 12 months, for example "Iron and steel scrap prices +14.8% over 12 months (preliminary, Oct 2026)" (the real WPU1012 figure from the 2026-12-14 run; the title is still to be confirmed). This is refreshed once a day by a scheduled function and cached.
 2. **Circlo comparables.** The median price per unit of similar published listings within 100 miles, once there are at least 5 of them. Below 5 the insight says "Not enough listings yet to compare".
 
 The listing then shows one of: "Below typical", "Typical" or "Above typical" (more than 15% from the median), plus the trend line.
@@ -94,13 +94,13 @@ PPI series that returned data from the BLS API v1 on 2026-12-14 (latest value Oc
 
 | Series ID | Latest index | Intended Circlo category |
 | --- | --- | --- |
-| WPU1012 | 593.620 | Metal: iron and steel scrap |
-| WPU101211 | 547.396 | Metal: steel scrap subtype |
-| WPU1023 | 723.393 | Metal: nonferrous scrap |
-| WPU081 | 275.584 | Wood: lumber |
-| WPU0912 | 263.456 | Paper and cardboard |
+| WPU1012 | 593.620 | Metal: iron and steel scrap (title to confirm) |
+| WPU101211 | 547.396 | Returned data; title and fit unverified |
+| WPU1023 | 723.393 | Returned data; title and fit unverified |
+| WPU081 | 275.584 | Wood: lumber (title to confirm) |
+| WPU0912 | 263.456 | Paper and paperboard (title to confirm) |
 
-**Open question:** the series titles could not be confirmed in this session (data.bls.gov was not reachable). The API expert must confirm each series' title, using the BLS Data Finder or the v2 catalog option, and find plastic-resin and construction-material series, before the mapping is used. The series ID `WPU0661` does not exist.
+**Open question:** the series titles could not be confirmed in this session (data.bls.gov was not reachable). The 12-month changes for the three series with an intended category are in `knowledge/api-integration-expert/docs/bls-ppi.md`. The API expert must confirm each series' title, using the BLS Data Finder or the v2 catalog option (which needs a BLS key, decision 0013), and find plastic-resin and construction-material series, before the mapping is used. The series ID `WPU0661` does not exist.
 
 ## CO2e avoided (EPA WARM v16)
 

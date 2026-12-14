@@ -1,5 +1,6 @@
-// Path allow-list for agent proposals (decision 0007). Checked again at Approve time.
-const ALLOW = [/^public\/(?!_headers$).+/, /^docs\/.+/, /^knowledge\/.+/, /^data\/[^/]+\.json$/, /^tests\/.+/];
+// Path allow-list for agent proposals (decision 0007, amended by 0011: public/sw.js is denied too).
+// Checked again at Approve time.
+const ALLOW = [/^public\/(?!(?:_headers|sw\.js)$).+/, /^docs\/.+/, /^knowledge\/.+/, /^data\/[^/]+\.json$/, /^tests\/.+/];
 export const MAX_FILES = 10;
 export const MAX_BYTES = 200 * 1024;
 

@@ -22,7 +22,7 @@
 
 > Source: https://docs.netlify.com/manage/routing/headers/ · Retrieved 2026-12-14
 
-- **Two ways to set them:** a `_headers` file in the publish directory (`public/_headers`), or `[[headers]]` tables in `netlify.toml`.
+- **Two ways to set them:** a `_headers` file in the publish directory (`public/_headers`), or `[[headers]]` tables in `netlify.toml`. **Circlo uses `public/_headers` only**, so there is one place to review.
 - **Custom headers apply only to files Netlify serves itself.** They do **not** apply to function responses or proxied content. **Every Circlo function must set its own security headers** (`content-type`, `cache-control: no-store`, CSP where HTML is returned).
 - **Headers are global for all deploy contexts.**
 

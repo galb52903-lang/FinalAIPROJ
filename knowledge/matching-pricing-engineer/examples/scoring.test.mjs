@@ -1,7 +1,8 @@
 // Run: node --test knowledge/matching-pricing-engineer/examples/scoring.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { haversineMiles, matchScore, ppiChangePct, priceLabel, co2eAvoided } from './scoring.mjs';
+import { readFileSync } from 'node:fs';
+import { haversineMiles, matchScore, ppiChangePct, priceLabel, co2eAvoided, WEIGHTS } from './scoring.mjs';
 
 // Coordinates from the Open-Meteo Geocoding API (fetched 2026-12-14).
 const MIAMI = { lat: 25.77427, lon: -80.19366 };
@@ -47,4 +48,10 @@ test('price insight labels', () => {
 test('CO2e: 2 short tons of dimensional lumber reused avoids about 2.38 MTCO2E', () => {
   assert.equal(co2eAvoided('Dimensional Lumber', 2).toFixed(2), '2.38');
   assert.equal(co2eAvoided('Concrete', 2), null);
+});
+
+test('example weights match data/match-weights.json and add up to 100', () => {
+  const file = JSON.parse(readFileSync(new URL('../../../data/match-weights.json', import.meta.url), 'utf8'));
+  assert.deepEqual(file.weights, WEIGHTS);
+  assert.equal(Object.values(file.weights).reduce((a, b) => a + b, 0), 100);
 });

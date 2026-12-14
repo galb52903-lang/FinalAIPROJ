@@ -73,4 +73,40 @@ do $$ begin
 end $$;
 reset role;
 
+-- 8. ai_usage (decision 0010): written only through bump_ai_usage, own row only, no direct writes.
+set role anon;
+do $$ begin
+  begin
+    perform public.bump_ai_usage('identify');
+    raise exception 'FAIL 8a: anon called bump_ai_usage';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+do $$ begin
+  if public.bump_ai_usage('identify') <> 1 then raise exception 'FAIL 8b: first bump is not 1'; end if;
+  if public.bump_ai_usage('identify') <> 2 then raise exception 'FAIL 8c: second bump is not 2'; end if;
+  begin
+    insert into public.ai_usage (user_id, day, kind, count) values ('00000000-0000-0000-0000-00000000000a', current_date, 'identify', 0);
+    raise exception 'FAIL 8d: direct insert into ai_usage allowed';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.ai_usage set count = 0;
+    raise exception 'FAIL 8e: direct update of ai_usage allowed';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.bump_ai_usage('free_spend');
+    raise exception 'FAIL 8f: unknown kind accepted';
+  exception when check_violation then null; end;
+end $$;
+reset role;
+
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  if public.bump_ai_usage('identify') <> 1 then raise exception 'FAIL 8g: user B shares user A count'; end if;
+  if (select count(*) from public.ai_usage) <> 1 then raise exception 'FAIL 8h: user B sees % usage rows', (select count(*) from public.ai_usage); end if;
+end $$;
+reset role;
+
 select 'ALL RLS TESTS PASSED' as result;

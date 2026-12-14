@@ -1,6 +1,6 @@
 # Decision records
 
-Decisions made after the step 5 research, all accepted on 2026-12-14. Each file explains the decision, why it was made and what follows from it.
+Decisions 1 to 9 were made after the step 5 research; 10 to 13 after the step 10 reviews. All were accepted on 2026-12-14. Each file explains the decision, why it was made and what follows from it.
 
 | # | Decision | File |
 | --- | --- | --- |
@@ -13,5 +13,9 @@ Decisions made after the step 5 research, all accepted on 2026-12-14. Each file 
 | 7 | Agent path allow-list; Approve commits to main | [0007-agent-paths-and-approve.md](0007-agent-paths-and-approve.md) |
 | 8 | Free plans and a fine-grained token | [0008-free-plans-and-token.md](0008-free-plans-and-token.md) |
 | 9 | BLS API v1 first; key optional | [0009-bls-v1.md](0009-bls-v1.md) |
+| 10 | Function-only tables are written through security-definer RPCs | [0010-security-definer-rpcs.md](0010-security-definer-rpcs.md) |
+| 11 | Agents may not change public/sw.js (amends 0007) | [0011-no-agent-edits-to-sw.md](0011-no-agent-edits-to-sw.md) |
+| 12 | Agent Console limits; AI output schema change | [0012-agent-console-limits-and-ai-schema.md](0012-agent-console-limits-and-ai-schema.md) |
+| 13 | Before a commercial launch: BLS key and Open-Meteo plan | [0013-before-commercial-launch.md](0013-before-commercial-launch.md) |
 
 New decisions get the next number. Superseded ones stay, with their status changed to "superseded by NNNN".

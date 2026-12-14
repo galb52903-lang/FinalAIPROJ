@@ -23,13 +23,13 @@ Research date: 2026-12-14. Every file lists its sources (official docs, read on 
 - **Netlify's site password needs a paid plan.** Supabase login with a `super_admin` role protects the Agent Console instead.
 - **Netlify Free has 300 credits a month, and each production deploy costs 15.** Every Approve triggers a deploy, so the budget allows about 20 a month.
 - **Supabase Free pauses a project after 1 week of inactivity.** It also has 500 MB of database and 1 GB of file storage, so photos are resized to 1568 px before upload.
-- **The Open-Meteo free API is non-commercial only.** It is fine for the MVP and demos. A commercial launch needs its paid plan or another geocoder.
+- **The Open-Meteo free API is non-commercial only.** It is fine for the MVP and demos. A commercial launch needs its paid plan (decision 0013).
 - **The BLS API works without a key** (v1: 25 queries a day), which is enough for one cached daily refresh. The PPI is an index, not a dollar price, so price insight combines the BLS trend with Circlo's own comparable listings.
 - **Supabase is deprecating the `anon` and `service_role` keys in early 2027.** Use `sb_publishable_…` in the browser and never the secret key.
 
 ## Decisions for the MVP
 
-All nine were accepted on 2026-12-14. Each one is recorded in [decisions/](decisions/README.md).
+All thirteen were accepted on 2026-12-14 (1 to 9 after the step 5 research, 10 to 13 after the step 10 reviews). Each one is recorded in [decisions/](decisions/README.md).
 
 1. The MVP covers listing with AI identification, search, matching, messaging, price insight and CO2e. Payments, subscriptions, logistics and analytics come later.
 2. Supabase provides the database, photo storage (private bucket and signed URLs) and login.
@@ -37,14 +37,20 @@ All nine were accepted on 2026-12-14. Each one is recorded in [decisions/](decis
 4. Hazard-flagged listings go to admin review and are never auto-published.
 5. Messaging uses polling (every 10 s while a conversation is open); Supabase Realtime can come later.
 6. Each user has a daily AI limit: 10 identifications (30 for verified businesses).
-7. Agents may change only allow-listed paths (`public/`, `docs/`, `knowledge/`, `data/*.json`, `tests/`). Approve commits straight to `main` as one atomic commit.
+7. Agents may change only allow-listed paths (`public/` except `public/_headers` and `public/sw.js`, `docs/`, `knowledge/`, `data/*.json`, `tests/`). Approve commits straight to `main` as one atomic commit. Decision 0011 added `public/sw.js` to the denied paths.
 8. Circlo stays on the Netlify Free and Supabase Free plans for now, with a fine-grained GitHub token for this repository only.
 9. `BLS_API_KEY` is optional; Circlo starts with BLS v1.
+10. Function-only tables (`ai_usage`, `geocode_cache`, `price_index`, `agent_proposals`, `audit_log`) are written through narrow `security definer` RPCs called with the user's JWT. Functions use no Supabase secret key.
+11. Agents may not change `public/sw.js` (amends decision 7).
+12. Agent Console limits: 12 approvals a month, 50 chat turns and 10 proposals a day. The AI output schema gains `uncertain_fields` and a `warm_material` enum.
+13. Before a commercial launch: register a BLS API key and buy Open-Meteo's commercial plan.
 
 ## Open questions
 
+- **Before a commercial launch (decision 0013):** register a free BLS API key (`BLS_API_KEY` in Netlify, which enables the v2 catalog to confirm series titles) and buy Open-Meteo's commercial plan.
+- How the scheduled `refresh-prices` function writes `price_index` without a user JWT (decision 0010 leaves this open).
 - Which competitors to benchmark, and their fees. Competitor sites could not be opened in this session.
-- The exact titles of the BLS PPI series in the mapping, plus series for plastic resins and construction materials.
+- The exact titles of the BLS PPI series in the mapping, plus series for plastic resins and construction materials. Confirming titles needs the v2 catalog, so it waits for the BLS key above.
 - Whether to allow regulated non-hazardous industrial waste (for example scrap metal to licensed recyclers), and the Florida rules for scrap dealers and C&D debris.
 - How to automate business verification (a state registry, SEC EDGAR, or Stripe onboarding later).
 - Apple's Web Push requirements for Home Screen apps could not be read in this session. They are not needed for the MVP.

@@ -23,7 +23,7 @@ description: "Commit an approved agent proposal to GitHub as one atomic commit w
 ## Before committing, always
 
 - Re-check every path against the allow-list in docs/decisions/0007:
-  - allowed: public/** except public/_headers, docs/**, knowledge/**, data/*.json, tests/**,
+  - allowed: public/** except public/_headers and public/sw.js (decision 0011), docs/**, knowledge/**, data/*.json, tests/**,
   - rejected: `..`, absolute paths, symlinks.
 - Allow at most 10 files and 200 KB in total.
 - Make it idempotent: an already-approved proposal returns its existing commit SHA.

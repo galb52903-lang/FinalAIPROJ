@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "source": "docs/01-use-case-and-scoring.md, section 'Match score (0 to 100)'",
+  "retrieved": "2026-12-14",
+  "note": "Weights add up to 100. score = round(sum(weight * factor)), each factor between 0 and 1. Tune here, not in code.",
+  "weights": {
+    "material": 30,
+    "distance": 20,
+    "quantity": 15,
+    "price": 15,
+    "condition": 10,
+    "trust": 5,
+    "timing": 5
+  }
+}

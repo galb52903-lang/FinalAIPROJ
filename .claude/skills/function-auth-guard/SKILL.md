@@ -11,7 +11,7 @@ description: "Verify the caller in every Circlo Netlify Function: Supabase token
 2. Create a Supabase client with `SUPABASE_URL` and the **publishable** key, and call `supabase.auth.getClaims(token)`. It verifies the JWT against the project's JWKS and is preferred over `getUser`, which calls the Auth server every time. If verification fails, return 401.
 3. Load `profiles.role` for `claims.sub` **from the database**. Never trust a role sent by the client or stored in user-editable metadata.
 4. For super_admin-only endpoints, return 403 unless the role is `super_admin`.
-5. Check the daily counter in `ai_usage` (or the matching limits table). Over the limit returns 429 with a friendly message.
+5. Increment the daily counter with the `bump_ai_usage(kind)` RPC, called with the user's JWT (decision 0010), and compare the result with the limit. The AI identification limit is 10 a day, or 30 for verified businesses (decision 0006), so read the business's `verification` first. Over the limit returns 429 with a friendly message.
 6. If `AGENTS_ENABLED` is `false`, agent endpoints return 503.
 
 ## Never
