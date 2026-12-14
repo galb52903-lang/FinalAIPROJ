@@ -1,6 +1,9 @@
 // POST /api/match (Milo). Ranks published listings for one of the caller's needs.
 // Contract: docs/architecture-plan.md section 5. Reads only (at most 500 listings), so there is no usage counter.
 // Every score is a pure function in _lib/scoring.mjs; weights come from data/match-weights.json.
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { json, error, readJson, requireMethod, pgError } from './_lib/http.mjs';
 import { rankMatches, co2eAvoided, priceInsight, seriesFor, warmKeyFor, assertWeights } from './_lib/scoring.mjs';
 
@@ -12,14 +15,35 @@ const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
 const LISTING_COLUMNS = 'id, business_id, status, category, subtype, title, condition, quantity, unit, weight_lbs, price, price_unit, warm_material, hazard_flag, lat, lon, pickup_from, expires_at, created_at';
 
-/** Static data files, bundled with the function. Dynamic import with a literal path, so the bundler includes them. */
-export async function loadStaticData() {
+/**
+ * Static data files (data/*.json), read from disk. netlify.toml ships them with `included_files = ["data/**"]`.
+ * Looked up relative to this file (source layout), then the function root and the working directory (bundled layout).
+ * Never read from public/data. Throws a plain Error if a file is missing or has the wrong shape.
+ */
+function dataDirs(env = process.env) {
+  const dirs = [fileURLToPath(new URL('../../data/', import.meta.url))];
+  if (env.LAMBDA_TASK_ROOT) dirs.push(join(env.LAMBDA_TASK_ROOT, 'data'));
+  dirs.push(join(process.cwd(), 'data'));
+  return dirs;
+}
+
+async function readData(name, dirs) {
+  for (const dir of dirs) {
+    let text;
+    try { text = await readFile(join(dir, name), 'utf8'); } catch { continue; }
+    try { return JSON.parse(text); } catch { throw new Error(`data/${name} is not valid JSON`); }
+  }
+  throw new Error(`data/${name} not found`);
+}
+
+export async function loadStaticData({ dirs = dataDirs() } = {}) {
   const [weights, warm, series] = await Promise.all([
-    import('../../data/match-weights.json', { with: { type: 'json' } }),
-    import('../../data/warm-v16.json', { with: { type: 'json' } }),
-    import('../../data/bls-series.json', { with: { type: 'json' } }),
+    readData('match-weights.json', dirs), readData('warm-v16.json', dirs), readData('bls-series.json', dirs),
   ]);
-  return { weights: weights.default.weights, warm: warm.default.factors, series: series.default };
+  if (!weights?.weights) throw new Error('data/match-weights.json has no weights');
+  if (!warm?.factors || typeof warm.factors !== 'object') throw new Error('data/warm-v16.json has no factors');
+  if (!series?.materials || typeof series.materials !== 'object') throw new Error('data/bls-series.json has no materials');
+  return { weights: weights.weights, warm: warm.factors, series };
 }
 
 function parseBody(body) {
@@ -107,6 +131,7 @@ export function makeMatch({ guard, loadData = loadStaticData, now = () => new Da
       });
       return json(200, { need_id: need.id, origin: { lat: origin.lat, lon: origin.lon }, results });
     } catch {
+      // Missing or invalid data files land here too: a clean 500 with no path or detail.
       return error(500, 'internal_error', 'Something went wrong. Please try again.');
     }
   };

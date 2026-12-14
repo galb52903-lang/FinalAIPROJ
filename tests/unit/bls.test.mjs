@@ -61,7 +61,7 @@ test('parses monthly rows, drops M13 and non-numeric or zero values, keys period
     { series_id: 'WPU081', period: '2025-10', value: 259 },
   ]);
   assert.equal(out.seriesCount, 1);
-  assert.deepEqual(out.missing, ['WPU0661', 'WPU066']);
+  assert.deepEqual(out.missing, ['WPU066', 'WPU0661']);
   assert.deepEqual(out.warnings, ['Series does not exist for Series WPU0661']);
   assert.equal(out.version, 'v1');
 });

@@ -164,13 +164,48 @@ test('database errors map through pgError; unexpected errors are a generic 500 w
   assert.equal(badWeights.status, 500);
 });
 
-test('real data files load (weights from data/match-weights.json)', async () => {
-  const { existsSync } = await import('node:fs');
-  if (!existsSync(new URL('../../data/warm-v16.json', import.meta.url)) || !existsSync(new URL('../../data/bls-series.json', import.meta.url))) {
-    return; // Remy's files are not there yet; the check runs once they are
-  }
+test('real data files load from data/ (weights from data/match-weights.json)', async () => {
   const { loadStaticData } = await import('../../netlify/functions/match.mjs');
   const d = await loadStaticData();
   assert.equal(Object.values(d.weights).reduce((a, b) => a + b, 0), 100);
   assert.ok(d.warm['Dimensional Lumber']);
+  assert.ok(d.series.materials.HDPE);
+});
+
+test('missing, invalid or wrongly shaped data files throw; the handler answers a clean 500', async () => {
+  const { mkdtempSync, writeFileSync, mkdirSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { loadStaticData } = await import('../../netlify/functions/match.mjs');
+  const empty = mkdtempSync(join(tmpdir(), 'circlo-data-'));
+  await assert.rejects(loadStaticData({ dirs: [empty] }), /not found/);
+  const bad = mkdtempSync(join(tmpdir(), 'circlo-data-'));
+  writeFileSync(join(bad, 'match-weights.json'), '{nope');
+  writeFileSync(join(bad, 'warm-v16.json'), '{}');
+  writeFileSync(join(bad, 'bls-series.json'), '{}');
+  await assert.rejects(loadStaticData({ dirs: [bad] }), /not valid JSON/);
+  const shape = mkdtempSync(join(tmpdir(), 'circlo-data-'));
+  writeFileSync(join(shape, 'match-weights.json'), '{"weights":{}}');
+  writeFileSync(join(shape, 'warm-v16.json'), '{}');
+  writeFileSync(join(shape, 'bls-series.json'), '{"materials":{}}');
+  await assert.rejects(loadStaticData({ dirs: [shape] }), /no factors/);
+  writeFileSync(join(shape, 'warm-v16.json'), '{"factors":{}}');
+  writeFileSync(join(shape, 'bls-series.json'), '{}');
+  await assert.rejects(loadStaticData({ dirs: [shape] }), /no materials/);
+  writeFileSync(join(shape, 'match-weights.json'), '{}');
+  await assert.rejects(loadStaticData({ dirs: [shape] }), /no weights/);
+  // falls through to a later directory that has the file
+  const second = mkdtempSync(join(tmpdir(), 'circlo-data-'));
+  mkdirSync(second, { recursive: true });
+  writeFileSync(join(second, 'match-weights.json'), JSON.stringify({ weights }));
+  writeFileSync(join(second, 'warm-v16.json'), JSON.stringify({ factors: warm }));
+  writeFileSync(join(second, 'bls-series.json'), JSON.stringify(series));
+  assert.deepEqual((await loadStaticData({ dirs: [empty, second] })).weights, weights);
+  // the handler, with the real loader pointed at nothing
+  const h = build(fakeDb(), { loadData: () => loadStaticData({ dirs: [empty] }) });
+  const res = await h(req({ need_id: NEED_ID }));
+  assert.equal(res.status, 500);
+  const body = await res.json();
+  assert.equal(body.error, 'internal_error');
+  assert.doesNotMatch(JSON.stringify(body), /data|circlo-data|not found/);
 });
