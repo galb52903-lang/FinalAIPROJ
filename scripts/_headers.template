@@ -1,0 +1,49 @@
+# Circlo security headers: the human-reviewed source of public/_headers (decision 0015).
+# Owner: security-engineer. scripts/** is outside the agent allow-list (decision 0007), so agents cannot edit this file.
+# scripts/build.mjs replaces the Supabase origin placeholder with the exact origin from SUPABASE_URL
+# (https://<project-ref>.supabase.co, no path, no wildcard) and writes public/_headers (gitignored).
+# Checked by tests/unit/headers.test.mjs: no wildcards, no 'unsafe-*', no scheme-only sources except data: and blob: in img-src.
+#
+# Netlify applies this file only to static files it serves itself, NOT to function responses
+# (docs.netlify.com/manage/routing/headers, Limitations, read 2026-12-14). Functions set their own
+# headers in netlify/functions/_lib/http.mjs.
+#
+# Rules for editing:
+# - Security headers live only under /* . Path rules below set Cache-Control only, so no header name is
+#   set by two rules that match the same path (Netlify concatenates repeated header names).
+# - Every new CSP host needs a reason and a security-engineer review.
+#
+# CSP notes:
+# - script-src 'self': no inline script, no CDN; supabase-js is vendored in public/vendor/.
+# - style-src 'self': no <style> blocks and no style="" attributes; element.style.x = ... from JS is allowed.
+# - connect-src: the site (functions under /api/*) and the one Supabase project. No wss: (messaging polls, decision 0005).
+#   The browser never talks to Claude, GitHub, BLS or Open-Meteo directly.
+# - img-src: signed Supabase Storage URLs, blob: for photo previews before upload, data: for small inline icons.
+# - frame-ancestors 'none' replaces X-Frame-Options and only works as a header, not in a meta tag.
+# - Google sign-in is a full-page navigation (not a form post or a frame), so form-action and frame-src stay strict.
+#
+# Cross-Origin-Opener-Policy same-origin is safe because OAuth uses a redirect, not a popup.
+# Permissions-Policy: camera for photo capture, geolocation for "near me"; everything else off.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: __SUPABASE_ORIGIN__; connect-src 'self' __SUPABASE_ORIGIN__; font-src 'self'; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), geolocation=(self), microphone=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), display-capture=(), browsing-topics=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+
+# The service worker must be re-checked on every load, or a bad worker sticks on phones (decision 0011).
+/sw.js
+  Cache-Control: no-cache
+
+# Generated per build (decision 0015); the service worker keys its cache by BUILD_ID.
+/config.js
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Cache-Control: no-cache

@@ -78,3 +78,24 @@ insert into public.needs (id, business_id, category, subtype, qty_min, qty_max, 
   ('de000000-0000-4000-a000-000000000001', 'de000000-0000-4000-8000-000000000004', 'wood', 'pallets', 50, 200, 'pallets', 30, 600, current_date + 21),
   ('de000000-0000-4000-a000-000000000002', 'de000000-0000-4000-8000-000000000003', 'metal', 'aluminum', 1000, 3000, 'lbs', 40, 2000, current_date + 30)
 on conflict (id) do nothing;
+
+-- geocode_cache: the demo area's ZIP codes, so anonymous visitors can search "near 33127" without a
+-- geocoding call (anonymous users cannot call /api/geocode). Keys are lower-case, trimmed ZIPs, as
+-- cache_geocode() stores them. Coordinates are approximate ZIP-area centers for DEMO use (unverified
+-- against Open-Meteo; a real lookup by a signed-in user never overwrites an existing entry).
+insert into public.geocode_cache (query, lat, lon, label) values
+  ('33127', 25.8010, -80.2030, 'Miami, FL 33127 (demo)'),
+  ('33101', 25.7743, -80.1937, 'Miami, FL 33101 (demo)'),
+  ('33139', 25.7826, -80.1341, 'Miami Beach, FL 33139 (demo)'),
+  ('33010', 25.8576, -80.2781, 'Hialeah, FL 33010 (demo)'),
+  ('33172', 25.7826, -80.3650, 'Doral, FL 33172 (demo)'),
+  ('33178', 25.8226, -80.3690, 'Doral, FL 33178 (demo)'),
+  ('33311', 26.1450, -80.1700, 'Fort Lauderdale, FL 33311 (demo)'),
+  ('33301', 26.1200, -80.1290, 'Fort Lauderdale, FL 33301 (demo)'),
+  ('33020', 26.0112, -80.1495, 'Hollywood, FL 33020 (demo)'),
+  ('33060', 26.2379, -80.1248, 'Pompano Beach, FL 33060 (demo)'),
+  ('33432', 26.3683, -80.1289, 'Boca Raton, FL 33432 (demo)'),
+  ('33401', 26.7153, -80.0534, 'West Palm Beach, FL 33401 (demo)'),
+  ('33030', 25.4687, -80.4776, 'Homestead, FL 33030 (demo)'),
+  ('33169', 25.9420, -80.2456, 'Miami Gardens, FL 33169 (demo)')
+on conflict (query) do nothing;

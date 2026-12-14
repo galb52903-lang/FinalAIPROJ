@@ -594,4 +594,42 @@ do $$ begin
   perform t.eq((select count(*) from auth.users where id = '00000000-0000-0000-0000-000000000d04'), 0::bigint, '14zb auth user deleted');
 end $$;
 
+-- ===== 15. flag_listing_hazard() (migration 8) =====
+set role anon; set request.jwt.claim.sub = ''; set request.jwt.claims = '{}';
+select t.denied($q$ select public.flag_listing_hazard(gen_random_uuid(), 'x') $q$, '15a anon cannot flag');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+insert into public.listings (business_id, status, category, title, quantity, unit, not_hazardous_declared)
+values (t.bid('Beta Builders'), 'published', 'other', 'Beta ai flag target', 2, 'pieces', true),
+       (t.bid('Beta Builders'), 'draft', 'other', 'Beta ai flag draft', 2, 'pieces', false);
+do $$ begin
+  perform t.eq((select status from public.listings where title = 'Beta ai flag target'), 'published', '15b starts published');
+  perform public.flag_listing_hazard(t.lid('Beta ai flag target'), 'Photo shows unlabeled containers');
+  perform t.eq((select status from public.listings where title = 'Beta ai flag target'), 'pending_review', '15c published goes back to review');
+  perform t.eq((select hazard_flag from public.listings where title = 'Beta ai flag target'), true, '15d flag raised');
+  perform public.flag_listing_hazard(t.lid('Beta ai flag draft'), repeat('x', 900));
+  perform t.eq((select status from public.listings where title = 'Beta ai flag draft'), 'draft', '15e a draft stays a draft');
+  perform t.eq((select hazard_flag from public.listings where title = 'Beta ai flag draft'), true, '15f draft flagged');
+  -- Calling it again never clears anything.
+  perform public.flag_listing_hazard(t.lid('Beta ai flag draft'), null);
+  perform t.eq((select hazard_flag from public.listings where title = 'Beta ai flag draft'), true, '15g still flagged');
+end $$;
+select t.fails($q$ select public.flag_listing_hazard(gen_random_uuid(), 'x') $q$, 'P0002', '15h unknown listing');
+select t.denied($q$ update public.listings set hazard_flag = false where title = 'Beta ai flag draft' $q$, '15i member still cannot clear the flag');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select t.fails($q$ select public.flag_listing_hazard(t.lid('Beta ai flag target'), 'not mine') $q$, 'P0002', '15j another business cannot flag my listing');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ff'; set request.jwt.claims = '{"is_anonymous": true}';
+select t.fails($q$ select public.flag_listing_hazard(t.lid('Beta ai flag target'), 'x') $q$, '28000', '15k anonymous sign-in cannot flag');
+reset role; set request.jwt.claims = '{}';
+do $$ begin
+  perform t.eq((select count(*) from public.audit_log where action = 'ai_hazard' and target = t.lid('Beta ai flag target')::text), 1::bigint, '15l audited');
+  perform t.eq((select max(char_length(detail ->> 'reason')) from public.audit_log where action = 'ai_hazard'), 500, '15m reason capped at 500 chars');
+end $$;
+-- The audit log is still super admin only; the reason is read there by the review page.
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin perform t.eq(t.n($q$ select * from public.audit_log where action = 'ai_hazard' $q$), 0::bigint, '15n member cannot read the audit log'); end $$;
+reset role;
+
 select 'ALL DB TESTS PASSED' as result;

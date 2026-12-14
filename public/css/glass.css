@@ -1,0 +1,42 @@
+/* Liquid Glass: the FUNCTIONAL layer only (HIG Materials, read 2026-12-14).
+   Allowed: .navbar, .tabbar, .sheet__bar (sheet chrome), .glass-btn (floating/photo controls).
+   Never on cards, rows, forms, messages or sheet bodies ("Don't use Liquid Glass in the content layer").
+   Regular variant everywhere; mostly opaque fill so 4.5:1 holds over the worst backdrop (checked). */
+.glass, .navbar, .tabbar, .sheet__bar, .glass-btn {
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  color: var(--color-text);
+}
+.navbar {
+  position: sticky; top: 0; z-index: 20; min-height: var(--navbar-h);
+  padding: env(safe-area-inset-top) max(var(--space-4), env(safe-area-inset-right)) 0 max(var(--space-4), env(safe-area-inset-left));
+  display: flex; align-items: center; gap: var(--space-3);
+  border-width: 0 0 1px 0;
+}
+.tabbar {
+  position: fixed; z-index: 30; left: var(--space-3); right: var(--space-3);
+  bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  min-height: var(--tabbar-h); border-radius: 32px; box-shadow: var(--glass-shadow);
+  display: flex; justify-content: space-around; align-items: stretch; max-width: 32rem; margin: 0 auto; padding: 0 var(--space-2);
+}
+.tabbar__item {
+  flex: 1 1 0; min-width: var(--target); min-height: var(--target); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; font-size: var(--text-min); font-weight: 600; color: var(--color-text); text-decoration: none; position: relative; border-radius: 24px;
+}
+.tabbar__item svg { width: 24px; height: 24px; }
+.tabbar__item[aria-current="page"] { color: var(--color-accent); }
+.tabbar__item[aria-current="page"]::after { content: ""; position: absolute; bottom: 4px; width: 16px; height: 3px; border-radius: 2px; background: currentColor; } /* not colour alone */
+.tab-badge { position: absolute; top: 4px; right: calc(50% - 22px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-danger-fill); color: var(--color-on-danger); font-size: 0.6875rem; font-weight: 700; line-height: 18px; text-align: center; }
+
+/* Floating control over a photo or content: solid-enough circular backing. Clear glass alone fails 4.5:1. */
+.glass-btn { min-width: var(--target); min-height: var(--target); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; box-shadow: var(--glass-shadow); }
+.glass-btn:active { transform: scale(0.96); }
+
+/* Fallbacks: no backdrop-filter, or the user asked for less transparency. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .navbar, .tabbar, .sheet__bar, .glass-btn { background: var(--glass-fill-reduced); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .navbar, .tabbar, .sheet__bar, .glass-btn { background: var(--glass-fill-reduced); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

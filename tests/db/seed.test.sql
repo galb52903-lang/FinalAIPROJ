@@ -18,11 +18,13 @@ do $$ begin
   if exists (select 1 from public.profiles p join public.businesses b on b.id = p.business_id where b.id::text like 'de000000-%') then
     raise exception 'FAIL S7: the seed must not link profiles';
   end if;
+  if (select count(*) from public.geocode_cache where label like '%(demo)') < 10 then raise exception 'FAIL S10: demo ZIPs missing in geocode_cache'; end if;
 end $$;
 set role anon; set request.jwt.claim.sub = ''; set request.jwt.claims = '{}';
 do $$ begin
   if (select count(*) from public.listings where id::text like 'de000000-%') <> 12 then raise exception 'FAIL S8: anon cannot read demo listings'; end if;
   if (select count(*) from public.businesses where id::text like 'de000000-%') <> 6 then raise exception 'FAIL S9: anon cannot read demo businesses'; end if;
+  if (select count(*) from public.geocode_cache where query = '33127') <> 1 then raise exception 'FAIL S11: anon cannot read cached ZIPs'; end if;
 end $$;
 reset role;
 select 'SEED TESTS PASSED' as result;

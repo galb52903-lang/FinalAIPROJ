@@ -1,0 +1,15 @@
+# Generated at build time (decision 0015, docs/architecture-plan.md)
+public/config.js
+public/_headers
+public/data/
+netlify/functions/_generated/
+
+# Dependencies and local state
+node_modules/
+.netlify/
+.env
+.env.*
+!.env.example
+*.log
+playwright-report/
+test-results/

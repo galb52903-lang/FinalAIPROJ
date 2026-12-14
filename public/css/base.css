@@ -1,0 +1,44 @@
+/* Base: reset, typography, layout, focus. Sable. */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; font-size: 100%; } /* honours user text size up to 200% */
+body {
+  margin: 0; font: 400 var(--text-body)/1.45 var(--font); color: var(--color-text);
+  background: var(--color-grouped-bg); -webkit-font-smoothing: antialiased; overflow-wrap: anywhere;
+}
+h1, h2, h3 { margin: 0 0 var(--space-3); line-height: 1.2; font-weight: 700; }
+h1 { font-size: var(--text-large-title); letter-spacing: -0.01em; }
+h2 { font-size: var(--text-title); font-weight: 600; }
+h3 { font-size: 1.1875rem; font-weight: 600; }
+p { margin: 0 0 var(--space-3); }
+.title-large { font-size: var(--text-large-title); font-weight: 700; margin: var(--space-4) 0 var(--space-3); }
+.text-secondary { color: var(--color-text-secondary); }
+.text-footnote { font-size: var(--text-footnote); }
+.text-subhead { font-size: var(--text-subhead); }
+a { color: var(--color-link); text-underline-offset: 2px; }
+img, svg { max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+hr { border: 0; border-top: 1px solid var(--color-separator); margin: var(--space-4) 0; }
+
+/* Page layout. The fixed bars cover content, so reserve space and scroll targets clear of them (WCAG 2.4.11). */
+main, .page {
+  max-width: var(--measure); margin: 0 auto;
+  padding: var(--space-4) max(var(--space-4), env(safe-area-inset-left)) calc(var(--tabbar-h) + var(--space-5) + env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-right));
+}
+:where(main, .page, [id], :focus-visible) { scroll-margin-top: calc(var(--navbar-h) + var(--space-4)); scroll-margin-bottom: calc(var(--tabbar-h) + var(--space-5)); }
+html { scroll-padding-top: calc(var(--navbar-h) + var(--space-4)); scroll-padding-bottom: calc(var(--tabbar-h) + var(--space-5)); }
+.stack > * + * { margin-top: var(--space-3); }
+.row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.grid-cards { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+
+/* Focus: a 3 px ring with 2 px offset on every interactive element. */
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
+:focus:not(:focus-visible) { outline: none; }
+[tabindex="-1"]:focus { outline: none; }
+
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip-link { position: absolute; left: var(--space-3); top: -100px; z-index: 100; background: var(--color-surface); color: var(--color-text); padding: var(--space-3) var(--space-4); border-radius: var(--radius-control); min-height: var(--target); }
+.skip-link:focus { top: var(--space-3); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
