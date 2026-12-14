@@ -27,9 +27,9 @@ Research date: 2026-12-14. Every file lists its sources (official docs, read on 
 - **The BLS API works without a key** (v1: 25 queries a day), which is enough for one cached daily refresh. The PPI is an index, not a dollar price, so price insight combines the BLS trend with Circlo's own comparable listings.
 - **Supabase is deprecating the `anon` and `service_role` keys in early 2027.** Use `sb_publishable_…` in the browser and never the secret key.
 
-## Decisions proposed for the MVP
+## Decisions for the MVP
 
-Confirm or change each one in the next step.
+All nine were accepted on 2026-12-14. Each one is recorded in [decisions/](decisions/README.md).
 
 1. The MVP covers listing with AI identification, search, matching, messaging, price insight and CO2e. Payments, subscriptions, logistics and analytics come later.
 2. Supabase provides the database, photo storage (private bucket and signed URLs) and login.
