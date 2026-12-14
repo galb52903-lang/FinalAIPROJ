@@ -171,8 +171,8 @@ export function startRouter({
     const retry = el('button', { type: 'button', class: 'btn btn--primary' }, 'Try again');
     retry.addEventListener('click', () => s.render({ focus: true }));
     root.replaceChildren(stateView(offline
-      ? { title: "You're offline", body: "This page isn't saved on your phone yet. Reconnect and try again.", actions: [retry] }
-      : { title: "We couldn't open this page", body: 'Something went wrong. Try again in a moment.', actions: [retry] }));
+      ? { title: "You’re offline", body: "This page isn’t saved on your phone yet. Reconnect and try again.", actions: [retry] }
+      : { title: "We couldn’t open this page", body: 'Something went wrong. Try again in a moment.', actions: [retry] }));
   }
 
   async function render({ focus = false } = {}, retried = false) {

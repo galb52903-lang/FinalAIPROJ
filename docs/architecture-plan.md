@@ -10,7 +10,7 @@ Owner: software-architect (Theo). Status: plan for the build, 2026-12-14; **upda
   1. `/api/agent-propose` → `/.netlify/functions/agent-propose-background` (200). Background functions need the `-background` suffix.
   2. `/api/*` → `/.netlify/functions/:splat` (200).
   3. `/*` → `/index.html` (200).
-  - As built, `match.mjs` also exports `config = { path: '/api/match' }`. This breaks the rule above; see Handoffs in §9.
+  - As built, `match.mjs` also exports `config = { path: '/api/match' }`. This breaks the rule above; see §9.
 - **Browser config (proposed 0015).** `scripts/build.mjs` writes `public/config.js` from Netlify env at build time: `export const SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `BUILD_ID`. Gitignored, never hard-coded, precached by the service worker so the app boots offline. The build fails if the key does not start with `sb_publishable_` or any `SUPABASE_SECRET*`/`SERVICE_ROLE` variable exists.
 - **Headers (proposed 0015).** Vera owns `scripts/_headers.template` with `__SUPABASE_ORIGIN__`. The build writes `public/_headers` (gitignored) with the exact project origin, so the CSP never needs `*.supabase.co`. Agents cannot edit `scripts/**` (decision 0007).
 - **supabase-js** is vendored as one ESM file, `public/vendor/supabase-js.mjs`, pinned, built by `scripts/vendor-supabase.mjs` (esbuild), committed. No CDN, so CSP stays `script-src 'self'`.
@@ -199,13 +199,27 @@ Specific codes keep these statuses: `ai_unavailable` (503), `needs_location` (40
 | --- | --- |
 | Read published listings, photos (signed URLs), businesses; contacts when signed in; own listings and needs (CRUD); `create_business`; storage upload; `start_conversation`, messages read and insert, `mark_conversation_read`; `listing_reports` insert; `geocode_cache` and `price_index` reads; review queue reads and `review_listing` (super admin); `agent_proposals` reads, `create_agent_proposal`, `reject_agent_proposal`, `approvals_used_this_month` | identify-material (Claude key); agent-chat, agent-propose (Claude key); agent-approve (GitHub token); agents (agent files kept out of `public/`); geocode (writes the cache, keeps Open-Meteo calls server-side); refresh-prices (BLS key optional); match (heavier read + scoring, one contract) |
 
-**New RPC (Dana, migration `20261215120000_ai_hazard_flag.sql`).** `flag_listing_hazard(p_listing_id uuid, p_reason text) returns void`:
+Also through the browser: rpc `delete_my_account`, rpc `my_listing_review_notes`, and the storage removal of your own photos. Only `identify-material` calls rpc `flag_listing_hazard`. The browser may call it too (`data/listings.js`), but it can only make its own listing stricter.
 
-- Why it is needed: members cannot update `hazard_flag` (no column grant), but the draft must exist before photos upload.
-- It is `security definer` with `search_path = ''`, granted to `authenticated` only, and the caller's business must own the listing.
-- It only raises the flag. If the listing is `published`, it moves it to `pending_review`.
-- It writes `audit_log` with action `ai_hazard` and `detail.reason` (≤ 500 chars). The review page reads the reason there.
-- Dana adds tests in `tests/db/`.
+### Database additions built in step 12 (Dana; all `security definer`, `search_path = ''`, execute for `authenticated` only, the user's JWT, no secret key)
+
+| Migration | What it adds | Rules |
+| --- | --- | --- |
+| `20261215120000_ai_hazard_flag.sql` | `flag_listing_hazard(p_listing_id uuid, p_reason text default null) returns void` | See Vera's rules below the table |
+| `20261214130000_delete_my_account.sql` | `delete_my_account() returns jsonb` (docs/06) | Refuses anonymous users (28000) and super admins (42501). Refuses with 55000 `storage_files_remain` while photo files remain, so the browser removes files first. In one transaction it anonymizes the user's messages (`[message removed]`), deletes their listings (or the whole business if they are its only member), writes `audit_log` (counts only) and deletes the `auth.users` row. Deleting `auth.users` from SQL is unverified in the official docs (noted in the migration). The browser then signs out. |
+| `20261215120100_review_fixes.sql` | `my_listing_review_notes() returns table (listing_id, decision, note, decided_at)` | The supplier reads the latest reviewer decision and note for their own business's listings. `audit_log` itself stays super-admin only. |
+| `20261215120100_review_fixes.sql` | Report limits: trigger `listing_reports_before_insert` | No reports on your own business's listings (42501 `report_own_listing`). At most **10 reports a day per user** (54000 `report_limit_daily`). Existing rules stay: one report per user per listing; three reports hide a listing for review. |
+| `20261214130100_new_account_listing_limit.sql` | Trigger `listings_limit_new_accounts` (security invoker) | At most **5 new listings a day** for accounts under 7 days old whose business is not `verified`. Drafts count, so this also bounds AI drafts (54000 `listing_limit_new_account`). |
+| `20261215120100`, `20261215120200` | `listing_text_needs_review` replaced | The prescreen collapses whitespace, including an explicit list of Unicode spaces, before matching. The keyword list is unchanged and still kept in sync with `public/js/lib/prescreen.js` by a test. |
+
+**`flag_listing_hazard` rules (Vera's review):**
+
+- It is the only way the AI hazard result reaches a listing. Members have no column grant on `hazard_flag`, and the draft must exist before the photos upload.
+- It requires a permanent user (28000).
+- The caller's business must own the listing. A missing id and someone else's id both give 42501, so ids cannot be probed.
+- Ownership check and update happen in one statement.
+- It only **raises** the flag and never clears it. Only `published` moves, to `pending_review`; every other status is kept.
+- It writes at most **one** `audit_log` row per listing (action `ai_hazard`, `detail.reason` trimmed to 500 characters), so repeated calls cannot flood the log. The review page reads the reason there; it never goes to the supplier.
 
 ## 7. Waves
 
@@ -228,3 +242,19 @@ Specific codes keep these statuses: `ai_unavailable` (503), `needs_location` (40
 | Anonymous visitors cannot geocode a new ZIP | Device location, or ZIPs already in `geocode_cache`; Dana seeds the demo area's ZIPs |
 | A placeholder draft fails the "≥ 3 chars title" check | The placeholder title is `Untitled draft`; the sell page replaces it before publish |
 | Two experts edit one file | The ownership table above; the reviewer rejects edits outside it |
+| An AI hazard verdict is lost (the RPC fails after Claude answers) | `identify-material` fails closed: no draft is returned without the flag |
+| Every identify call is charged, even a repeat | The daily cap (0006) bounds it; the 10-minute cache was dropped, because no table holds it |
+| Agents edit generated or vendored `public/` files | Proposed 0016 (enforced already in `_lib/allowlist.mjs`) |
+
+## 9. Wave 3 consistency review (2026-12-14)
+
+- **Ownership:** every built file is in §2. The new files are recorded there (`ui/marketplace.js`, `pages/account.js`, `lib/supabase-options.js`, `lib/auth-ui.js`, `css/shell.css`, `_lib/diff.mjs`, test helpers, fixtures).
+- **Imports.** A script resolves every static and dynamic import in `public/js/**` (48 files, 176 imports) and checks each named and default export.
+  - **3 failures, all in `public/js/lib/geocode.js`.** `import('./supabase.js')`, `import('./auth.js')` and `import('./api.js')` resolve to `public/js/lib/…`, which do not exist; they must be `../supabase.js`, `../auth.js` and `../api.js`.
+  - **Effect:** the cache read fails silently, then `resolvePlace` rejects, so every ZIP or city search fails in the real app.
+  - **Why the tests missed it:** the unit tests inject `deps`, so they pass.
+- **Function contracts:** the request and response shapes match §5. The match results fields match what `need-matches.js` reads.
+- **Deviations to fix:**
+  - `match.mjs` has `config.path` (§1).
+  - `identify-material`, `match`, `geocode` and `refresh-prices` check the method before the guard. Every other function runs the guard first, and the skill says the guard is the first line.
+- **`npm test`:** 380 passed, 0 failed.

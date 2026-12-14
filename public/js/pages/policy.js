@@ -25,7 +25,7 @@ const external = (s) => h('a', { href: s.href, rel: 'noopener noreferrer', targe
 
 export default async function render(root) {
   clear(root);
-  root.append(h('article', { class: 'page policy stack' },
+  root.append(h('article', { class: 'policy stack' },
     h('h1', null, 'Listing policy'),
     h('p', { class: 'policy__lede' },
       'Circlo helps businesses pass on surplus materials. It is not a hazardous-waste broker or transporter, '
@@ -48,6 +48,7 @@ export default async function render(root) {
         h('li', null, 'When you publish, Circlo checks the photos and description for signs of a material on the list above.'),
         h('li', null, 'If anything is unclear, the listing waits for a person to look at it. You’ll see: ', h('q', null, REVIEW_NOTICE)),
         h('li', null, 'A Circlo reviewer then publishes the listing or explains why it can’t be listed.')),
+      h('p', null, 'If a listing is not approved, you can read the reviewer’s note under My listings.'),
       h('p', null, 'Automatic checks never approve a listing on their own, and a held listing is not an accusation. '
         + 'Most held listings are fine and go live after review. If you edit a reviewed listing, it is checked again.')),
 

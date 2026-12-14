@@ -23,6 +23,7 @@ export const REPORT_COPY = Object.freeze({
   title: 'Report listing',
   intro: 'Tell us what looks wrong. Reports are private: the supplier does not see who sent them.',
   noteLabel: 'Details (optional)',
+  noteLabelRequired: 'Details (required)',
   noteHint: 'For example, what you saw in the photos. Up to 500 characters.',
   submit: 'Send report',
   thanks: 'Thanks. We’ll take a look.',
@@ -114,7 +115,20 @@ export async function openReportSheet(listingId) {
     const form = h('form', { class: 'stack report-form', novalidate: true },
       h('p', { class: 'text-secondary' }, REPORT_COPY.intro),
       reasonSel, note, status, submit,
-      h('p', { class: 'text-footnote text-secondary' }, h('a', { href: '/policy' }, 'Read the listing policy')));
+      h('p', { class: 'text-footnote text-secondary' },
+        // A new tab, so the report being written in this sheet is not lost.
+        h('a', { href: '/policy', target: '_blank', rel: 'noopener noreferrer' }, 'Read the listing policy',
+          h('span', { class: 'visually-hidden' }, ' (opens in a new tab)'))));
+
+    // "Something else" makes the details required: say so in the label, not only in the error.
+    const noteLabel = note.querySelector('label');
+    const syncNoteLabel = () => {
+      const required = reasonSel.value() === 'other';
+      noteLabel.textContent = required ? REPORT_COPY.noteLabelRequired : REPORT_COPY.noteLabel;
+      note.input.required = required;
+      if (required) note.input.setAttribute('aria-required', 'true'); else note.input.removeAttribute('aria-required');
+    };
+    reasonSel.input.addEventListener('change', syncNoteLabel);
 
     const sheet = openSheet({ title: REPORT_COPY.title, content: form, onClose: () => resolve(sent) });
 

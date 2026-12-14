@@ -164,14 +164,13 @@ export function openSignInSheet({ mode = 'login', next = '/', reason } = {}, dep
           finish(true);
         } }, name, email, password, submit);
 
-        const close = () => finish(false);
         return h('div', { class: 'auth' },
           statusEl, google,
           h('div', { class: 'auth__divider', role: 'separator' }, 'or'),
           form,
+          // Interim until real Terms and Privacy pages exist. Opens a new tab so the sheet and typed fields stay.
           h('p', { class: 'auth__legal' }, 'By creating an account you agree to the ',
-            h('a', { href: '/policy', onClick: close }, 'Terms'), ' and ',
-            h('a', { href: '/policy', onClick: close }, 'Privacy Policy'), '.'),
+            h('a', { href: '/policy', target: '_blank', rel: 'noopener noreferrer' }, 'listing policy'), '.'),
           links('Already have an account?', linkBtn('Log in', () => { state.email = email.value().trim(); show('login'); })));
       },
 

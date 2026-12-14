@@ -1,17 +1,2 @@
-/* App shell extras (Nico): the [hidden] fix, header spacing, footer, install hint, banners.
-   Uses Sable's tokens. Sable may fold this into base.css/components.css. */
-[hidden] { display: none !important; }
-.brand { font-weight: 700; font-size: 1.25rem; color: var(--color-text); text-decoration: none; min-height: var(--target); display: inline-flex; align-items: center; }
-.navbar__nav { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-right: auto; }
-.navbar__nav a { color: var(--color-text); min-height: var(--target); display: inline-flex; align-items: center; font-size: var(--text-subhead); font-weight: 500; }
-.navbar__nav a[aria-current="page"] { color: var(--color-accent); font-weight: 700; text-decoration-thickness: 2px; }
-.navbar__actions { display: flex; align-items: center; gap: var(--space-2); }
-.shell-banners { display: grid; gap: var(--space-2); max-width: var(--measure); margin: var(--space-2) auto 0; padding: 0 var(--space-4); }
-.shell-banners .banner { align-items: center; }
-.banner .btn { margin-left: auto; min-height: var(--target); }
-.install-hint { max-width: var(--measure); margin: var(--space-2) auto 0; padding: 0 var(--space-4); }
-.site-footer { padding-top: 0; }
-.site-footer nav ul { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
-.site-footer a { min-height: var(--target); display: inline-flex; align-items: center; }
-.offline-page { min-height: 70dvh; display: grid; align-content: center; }
-.tabbar__item[hidden] { display: none; }
+/* Folded into components.css (Sable, step 12 review). Kept empty so existing <link> and precache entries do not 404.
+   Nico: remove this file, the <link> in index.html and its sw.js precache entry. */

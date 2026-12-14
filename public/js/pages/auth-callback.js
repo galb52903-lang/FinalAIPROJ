@@ -58,7 +58,7 @@ export default async function render(root, { query = {} } = {}, deps = {}) {
   const errCode = auth.readAuthError ? auth.readAuthError(new URL(href)) : null;
   if (errCode) return failure(auth.COPY?.[errCode] ?? auth.COPY?.generic ?? 'Something went wrong. Try again.', next);
 
-  view('Signing you in…', spinner('Signing you in…'));
+  view('Signing you in…', spinner('Please wait'));
   const session = await waitForSession(auth, deps.wait);
   if (!alive) return undefined;
   if (!session) return failure(auth.COPY?.bad_code_verifier ?? 'Finish signing in on the same browser where you started.', next);

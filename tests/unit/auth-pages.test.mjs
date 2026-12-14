@@ -111,8 +111,12 @@ test('sheet: signup requires a name, and the terms links close the sheet', async
   await b.find((n) => n.tag === 'form').submit();
   assert.equal(findById(b, 'auth-name').parent.error, 'Enter your name.');
   assert.ok(!auth.calls.some((c) => c[0] === 'signUp'));
-  const terms = b.find((n) => n.tag === 'a' && n.textContent === 'Terms');
-  assert.equal(terms.getAttribute('href'), '/policy');
+  const link = b.find((n) => n.tag === 'a' && n.textContent === 'listing policy');
+  assert.equal(link.getAttribute('href'), '/policy');
+  assert.equal(link.getAttribute('target'), '_blank');
+  assert.equal(link.getAttribute('rel'), 'noopener noreferrer');
+  assert.match(b.textContent, /By creating an account you agree to the listing policy\./);
+  assert.equal(sheets[0].closed, false);
 });
 
 test('sheet: forgot password shows the same message and carries the typed email over', async () => {
@@ -160,9 +164,10 @@ test('confirm page: recovery goes on to update-password; errors offer a new link
   let opened;
   await renderConfirm(r2, { query: { type: 'email' } }, { ...bad.deps, href: 'https://circlo.test/auth/confirm?token_hash=a&type=email', openSignInSheet: async (o) => { opened = o; } });
   await findButton(r2, 'Confirm').click();
-  assert.match(r2.textContent, /expired or was already used/);
+  assert.match(r2.textContent, /Log in and we’ll send you a new one/);
   await findButton(r2, 'Send a new link').click();
   assert.equal(opened.mode, 'login');
+  assert.equal(opened.reason, 'Log in to get a new confirmation link');
   const r3 = new FakeEmpty();
   function FakeEmpty() { return new FakeEl('main'); }
   await renderConfirm(r3, { query: {} }, { ...deps, href: 'https://circlo.test/auth/confirm' });
@@ -225,6 +230,7 @@ test('validateBusiness mirrors the database checks', () => {
   assert.equal(validateBusiness(good).ok, true);
   assert.deepEqual(Object.keys(validateBusiness({ ...good, name: 'A', zip: '4540', email: 'x', phone: 'abc', city: '' }).errors).sort(), ['city', 'email', 'name', 'phone', 'zip']);
   assert.equal(validateBusiness({ ...good, phone: '(937) 555-0101' }).ok, true);
+  assert.equal(validateBusiness({ ...good, phone: 'abc' }).errors.phone, 'Enter a phone number with 7 to 25 digits, for example (305) 555-0100.');
   assert.match(saveErrorMessage({}, false), /offline/);
   assert.match(saveErrorMessage({ code: '28000' }), /Log in again/);
 });
@@ -275,20 +281,18 @@ test('business page: next is sanitised, a failed geocode never blocks the save, 
   assert.match(r2.textContent, /Log in again/);
 });
 
-test('business page: edit mode shows the saved business, patches it, and offers Log out (this device)', async () => {
+test('business page: edit mode shows the saved business, patches it, and links to /account', async () => {
   const biz = { id: 'b1', name: 'Acme', city: 'Dayton', zip: '45402', lat: 1, lon: 2, contact: { email: 'c@acme.test', phone: null } };
   const data = bizData({ getMyBusiness: async () => biz });
   const { auth, nav, toasts, deps } = setup({ getProfile: async () => ({ id: 'u1', display_name: 'Ana', role: 'user', business_id: 'b1' }) });
   const root = new FakeEl('main');
   await renderBusiness(root, {}, { ...deps, data });
   assert.match(root.textContent, /Your business/);
+  assert.ok(!findButton(root, 'Log out'));
+  assert.equal(root.find((n) => n.tag === 'a' && n.getAttribute('href') === '/account').tag, 'a');
   assert.equal(findById(root, 'biz-name').parent.value(), 'Acme');
   await submitBiz(root, { 'biz-name': 'Acme Metals' });
   assert.deepEqual(data.calls[0], ['update', { name: 'Acme Metals', city: 'Dayton', zip: '45402', email: 'c@acme.test', phone: null }]);
-  await findButton(root, 'Log out').click();
-  assert.ok(auth.calls.some((c) => c[0] === 'signOut'));
-  assert.ok(toasts.some((t) => /logged out on this device/.test(t.message)));
-  assert.deepEqual(nav.at(-1), ['/', { replace: true }]);
 });
 
 test('business page: returns to a listing path with a query string after saving; 23505 also continues to next', async () => {
@@ -310,4 +314,26 @@ test('business page: returns to a listing path with a query string after saving;
     await submitBiz(r3, goodVals);
     assert.deepEqual(nav.at(-1), ['/', { replace: true }]);
   }
+});
+
+test('callback page: profile is refreshed before navigating; spinner label is Please wait', async () => {
+  const order = [];
+  const t = setup({ getProfile: async () => { order.push('profile'); return {}; }, takeNext: () => '/sell' });
+  t.deps.navigate = async (p) => { order.push(`nav ${p}`); };
+  let seen = '';
+  const root = new FakeEl('main');
+  const origAppend = root.append.bind(root);
+  root.append = (...k) => { origAppend(...k); seen ||= root.textContent; };
+  await renderCallback(root, { query: {} }, { ...t.deps, href: 'https://circlo.test/auth/callback' });
+  assert.deepEqual(order, ['profile', 'nav /sell']);
+  assert.match(seen, /Signing you in…Please wait/);
+});
+
+test('business page: field order is name, city, ZIP (with help text), and no second Log out', async () => {
+  const { deps } = setup();
+  const root = new FakeEl('main');
+  await renderBusiness(root, {}, { ...deps, data: bizData() });
+  const ids = root.findAll((n) => n.tag === 'input').map((n) => n.attrs.id);
+  assert.deepEqual(ids.slice(0, 3), ['biz-name', 'biz-city', 'biz-zip']);
+  assert.match(root.textContent, /Used to measure distance/);
 });

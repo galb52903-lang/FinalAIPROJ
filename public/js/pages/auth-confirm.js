@@ -10,6 +10,8 @@ export const COPY = {
   recovery: { title: 'Reset your password', body: 'Tap Continue to choose a new password.', action: 'Continue' },
 };
 
+const EMAIL_EXPIRED = 'That link has expired or was already used. Log in and we’ll send you a new one.';
+
 export default async function render(root, { query = {} } = {}, deps = {}) {
   const ui = deps.ui ?? defaultUi;
   const auth = deps.auth ?? defaultAuth;
@@ -29,19 +31,22 @@ export default async function render(root, { query = {} } = {}, deps = {}) {
     heading.focus?.();
   }
 
-  function failure(message, newLinkMode) {
+  function failure(message, newLinkMode, reason = 'Sign in to Circlo') {
     view('We couldn’t confirm that link',
       h('p', { role: 'alert' }, message),
-      button({ label: 'Send a new link', full: true, onClick: async () => { await navigate('/', { replace: true }); openSheet({ mode: newLinkMode, reason: 'Sign in to Circlo' }); } }));
+      button({ label: 'Send a new link', full: true, onClick: async () => { await navigate('/', { replace: true }); openSheet({ mode: newLinkMode, reason }); } }));
   }
 
-  if (!copy) return failure(auth.COPY?.otp_expired ?? 'That link has expired or was already used. Request a new one.', 'login');
+  if (!copy) return failure(EMAIL_EXPIRED, 'login', 'Log in to get a new confirmation link');
 
   const action = button({ label: copy.action, full: true, onClick: async () => {
     if (action.getAttribute('aria-busy') === 'true') return;
     action.setLoading(true);
     const r = await auth.confirmFromEmailLink(href);
-    if (!r.ok) return failure(r.message, type === 'recovery' ? 'forgot' : 'login');
+    if (!r.ok) {
+      if (type === 'recovery') return failure(r.message, 'forgot');
+      return failure(EMAIL_EXPIRED, 'login', 'Log in to get a new confirmation link');
+    }
     if (type === 'email') ui.showToast('Email confirmed. Welcome to Circlo.', { tone: 'success' });
     await navigate(r.next, { replace: true });
   } });

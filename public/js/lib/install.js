@@ -52,7 +52,7 @@ export function initInstallPrompt({ button = document.getElementById('install-bu
   box.setAttribute('role', 'region');
   box.setAttribute('aria-label', 'Install Circlo');
   const text = document.createElement('span');
-  text.textContent = 'Install Circlo on your iPhone: tap Share, then Add to Home Screen.';
+  text.textContent = 'Install Circlo on your iPhone or iPad: tap Share, then Add to Home Screen.';
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'btn btn--plain';

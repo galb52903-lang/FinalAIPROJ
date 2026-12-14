@@ -218,7 +218,9 @@ export function openSheet({ title, content, onClose, cancelLabel = 'Cancel' } = 
   cancel.addEventListener('click', close);
   overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) close(); });
   titleEl.focus();
-  return { close, el: panel, body };
+  /** Swap the title (multi-step sheets such as sign-in to create account) and move focus to it so screen readers announce the new step. */
+  const setTitle = (text) => { titleEl.textContent = text; titleEl.focus(); };
+  return { close, setTitle, el: panel, body };
 }
 
 // ---- Toast: role=status, polite, never steals focus ----

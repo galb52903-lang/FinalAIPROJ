@@ -10,6 +10,7 @@
 import { h, clear, button, field, select, openSheet, showToast, emptyState, errorState, loadingState,
   badge, banner, categoryBadge, verifiedBadge, listGroup, listRow } from '../ui/components.js';
 import { isSuperAdmin } from '../auth.js';
+import { qty, conditionLabel, categoryLabel } from '../ui/format.js';
 import { photoUrls } from '../data/listings.js';
 import { loadReviewQueue, loadReportedLive, reviewListing, reviewErrorMessage, validateDecision,
   AI_REASON_LABEL, REJECT_TEMPLATES, NOTE_MAX } from '../data/review.js';
@@ -17,11 +18,13 @@ import { loadReviewQueue, loadReportedLive, reviewListing, reviewErrorMessage, v
 const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : dateFmt.format(d); };
 const ONE_DAY = 24 * 60 * 60 * 1000;
+// Prefilled, editable Publish note (Wren's recommendation; the user may change it).
+export const PUBLISH_NOTE_DEFAULT = 'Checked photos and description.';
 
 export default async function render(root, { profile } = {}) {
   let alive = true;
   clear(root);
-  const page = h('div', { class: 'page review stack' });
+  const page = h('div', { class: 'review stack' });
   root.append(page);
 
   if (!isSuperAdmin(profile)) {
@@ -113,18 +116,18 @@ export default async function render(root, { profile } = {}) {
       h('div', { class: 'review__main stack' },
         h('h3', { id: titleId, tabindex: '-1' }, h('a', { href: `/listing/${l.id}` }, l.title)),
         h('div', { class: 'row' },
-          categoryBadge(l.subtype ? `${l.category} · ${l.subtype}` : l.category),
+          categoryBadge(l.subtype ? `${categoryLabel(l.category)} · ${l.subtype}` : categoryLabel(l.category)),
           l.hazard_flag ? badge('Hazard flagged', 'warning', { iconName: 'alert' }) : null,
           overdue ? badge('Over 1 business day', 'danger', { iconName: 'alert' }) : null),
         h('p', { class: 'card__meta' },
           [l.business?.name, l.business?.city].filter(Boolean).join(' · ') || 'Unknown business', ' ',
           verifiedBadge(l.business?.verification)),
-        h('p', { class: 'card__meta' }, `${l.quantity} ${l.unit}${l.condition ? ` · ${l.condition}` : ''} · waiting since ${when(item.waitingSince)}`),
+        h('p', { class: 'card__meta' }, [qty(l.quantity, l.unit), l.condition ? conditionLabel(l.condition) : null, `waiting since ${when(item.waitingSince)}`].filter(Boolean).join(' · ')),
         l.description ? h('p', { class: 'review__description review__untrusted' }, l.description) : null,
         h('div', null, h('h4', { class: 'review__why-title' }, 'Why it’s here'), why),
         h('div', { class: 'review__actions row' },
-          button({ label: 'Publish', variant: 'primary', onClick: () => decide(item, 'publish', article, onDecided) }),
-          button({ label: 'Reject', variant: 'destructive', onClick: () => decide(item, 'reject', article, onDecided) }))));
+          button({ label: 'Publish', variant: 'primary', attrs: { 'aria-label': `Publish ${l.title}` }, onClick: () => decide(item, 'publish', article, onDecided) }),
+          button({ label: 'Reject', variant: 'destructive', attrs: { 'aria-label': `Reject ${l.title}` }, onClick: () => decide(item, 'reject', article, onDecided) }))));
     return article;
   }
 
@@ -140,11 +143,11 @@ export default async function render(root, { profile } = {}) {
         hint: 'Plain and neutral. Say what the problem is; never explain how to get past the safety check.', attrs: { maxlength: NOTE_MAX } });
       template.input.addEventListener('change', () => {
         const t = REJECT_TEMPLATES.find((x) => x.id === template.value());
+        // Fill the message but leave focus on the select (WCAG 3.2.2: a change of setting is not a change of context).
         note.setValue(t ? t.text : '');
-        note.input.focus();
       });
     } else {
-      note = field({ label: 'Note for the log', type: 'textarea', required: true,
+      note = field({ label: 'Note for the log', type: 'textarea', required: true, value: PUBLISH_NOTE_DEFAULT,
         hint: 'Why this is safe to publish, for example “Wood pallets with minor staining, not used oil.”', attrs: { maxlength: NOTE_MAX } });
     }
     const confirm = button({ label: isReject ? 'Reject listing' : 'Publish listing', variant: isReject ? 'destructive' : 'primary', type: 'submit', full: true });

@@ -113,14 +113,14 @@ authButton.addEventListener('click', async () => {
     if (!auth) auth = await import('./auth.js');
     if (await auth.getSession()) {
       const r = await auth.signOut();
-      if (r?.ok !== false) { toast("You're logged out on this device."); router.navigate('/', { replace: true }); }
+      if (r?.ok !== false) { toast("You’re logged out on this device."); router.navigate('/', { replace: true }); }
     } else {
       const { openSignInSheet } = await import('./pages/sign-in-sheet.js');
       await openSignInSheet({ mode: 'login', next: location.pathname + location.search, reason: 'Sign in to Circlo' });
     }
   } catch (err) {
     console.error(err);
-    toast(navigator.onLine ? 'Something went wrong. Try again.' : "You're offline. Connect to sign in.");
+    toast(navigator.onLine ? 'Something went wrong. Try again.' : "You’re offline. Connect to sign in.");
   }
 });
 

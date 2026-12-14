@@ -1,5 +1,5 @@
-// /business (Kit): "Tell us about your business" on first sign-in, then the edit form, plus the account
-// block (name, email, Log out on this device only). One business per user (decision 0014); the business
+// /business (Kit): "Tell us about your business" on first sign-in, then the edit form. Log out and the rest of the
+// account live on /account. One business per user (decision 0014); the business
 // is created through rpc create_business, and profiles.business_id is set there, never by the browser.
 import * as defaultUi from '../ui/components.js';
 import * as defaultAuth from '../auth.js';
@@ -24,7 +24,7 @@ export function validateBusiness(input) {
   else if (v.city.length > 80) errors.city = 'Use 80 characters or fewer.';
   if (!ZIP.test(v.zip)) errors.zip = 'Enter a 5-digit ZIP code.';
   if (!EMAIL.test(v.email) || v.email.length > 254) errors.email = 'Enter a valid contact email.';
-  if (v.phone && !PHONE.test(v.phone)) errors.phone = 'Use digits, spaces, + ( ) . - only (7 to 25 characters).';
+  if (v.phone && !PHONE.test(v.phone)) errors.phone = 'Enter a phone number with 7 to 25 digits, for example (305) 555-0100.';
   return { ok: Object.keys(errors).length === 0, errors, values: v };
 }
 
@@ -87,7 +87,7 @@ export default async function render(root, ctx = {}, deps = {}) {
   const fields = {
     name: field({ id: 'biz-name', label: 'Business name', required: true, value: initial.name, attrs: { autocomplete: 'organization', name: 'organization', maxlength: 120 } }),
     city: field({ id: 'biz-city', label: 'City', required: true, value: initial.city, attrs: { autocomplete: 'address-level2', name: 'city', maxlength: 80 } }),
-    zip: field({ id: 'biz-zip', label: 'ZIP code', required: true, value: initial.zip, attrs: { autocomplete: 'postal-code', inputmode: 'numeric', name: 'zip', maxlength: 5 } }),
+    zip: field({ id: 'biz-zip', label: 'ZIP code', required: true, hint: 'Used to measure distance', value: initial.zip, attrs: { autocomplete: 'postal-code', inputmode: 'numeric', name: 'zip', maxlength: 5 } }),
     email: field({ id: 'biz-email', label: 'Contact email', type: 'email', required: true, value: initial.email, attrs: { autocomplete: 'email', inputmode: 'email', name: 'email' } }),
     phone: field({ id: 'biz-phone', label: 'Phone (optional)', type: 'tel', value: initial.phone, attrs: { autocomplete: 'tel', inputmode: 'tel', name: 'phone' } }),
   };
@@ -134,17 +134,7 @@ export default async function render(root, ctx = {}, deps = {}) {
       status.append(ui.banner(saveErrorMessage(err, isOnline()), { tone: 'danger' }));
     }
   } },
-  h('div', { class: 'business-form__row' }, fields.name, fields.zip),
-  fields.city, fields.email, fields.phone, save);
-
-  const account = h('section', { class: 'auth', 'aria-labelledby': 'biz-account' },
-    h('h2', { id: 'biz-account' }, 'Account'),
-    h('p', { class: 'auth__lead' }, profile?.display_name ? h('span', null, h('strong', null, profile.display_name), h('br')) : null, session?.user?.email ?? ''),
-    button({ label: 'Log out', variant: 'secondary', full: true, onClick: async () => {
-      await auth.signOut();
-      ui.showToast('You’re logged out on this device.', { tone: 'success' });
-      await navigate('/', { replace: true });
-    } }));
+  fields.name, fields.city, fields.zip, fields.email, fields.phone, save);
 
   clear(root);
   root.append(h('div', { class: 'business-form' },
@@ -152,7 +142,7 @@ export default async function render(root, ctx = {}, deps = {}) {
     h('p', { class: 'auth__lead' }, 'Buyers see your contact details only after they sign in.'),
     status, form,
     creating ? h('p', { class: 'auth__links' }, button({ label: 'Not now', variant: 'plain', onClick: () => navigate('/', { replace: true }) })) : null,
-    account));
+    h('p', { class: 'auth__links' }, h('a', { href: '/account' }, 'Account, log out and more'))));
   heading.focus?.();
   return undefined;
 }

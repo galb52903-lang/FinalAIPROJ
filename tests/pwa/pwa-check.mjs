@@ -21,7 +21,7 @@ try {
     await page.goto(base + '/how-it-works');
     await page.locator('header.navbar').waitFor();
     for (const name of ['How it works', 'Resources']) {
-      assert.ok(await page.locator('header nav').getByRole('link', { name }).isVisible(), `header ${name}`);
+      assert.equal(await page.locator('header nav a', { hasText: name }).count(), 1, `header ${name} exists (hidden under 480 px)`);
       assert.ok(await page.locator('footer').getByRole('link', { name }).isVisible(), `footer ${name}`);
     }
     const gh = page.locator('footer a[href="https://github.com/galb52903-lang/FinalAIPROJ"]');
@@ -152,6 +152,28 @@ try {
     // Android/desktop Chromium: no hint, install button stays hidden until beforeinstallprompt.
     assert.equal(await page.getByRole('region', { name: 'Install Circlo' }).count(), 0);
     assert.equal(await page.locator('#install-button').isVisible(), false);
+  });
+  await step('narrow phones (320 and 390 px): header text links hide, nothing overflows, targets stay tappable', async () => {
+    for (const width of [320, 390, 479]) {
+      const ctxN = await browser.newContext({ ...devices['Pixel 7'], viewport: { width, height: 700 } });
+      const p = await ctxN.newPage();
+      await p.goto(server.base + '/how-it-works');
+      await p.locator('header.navbar').waitFor();
+      assert.equal(await p.locator('header nav a[href="/how-it-works"]').isVisible(), false, `${width}: header link hidden`);
+      assert.equal(await p.locator('footer').getByRole('link', { name: 'How it works' }).isVisible(), true);
+      assert.equal(await p.locator('footer').getByRole('link', { name: 'Resources' }).isVisible(), true);
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${width}: no horizontal scroll`);
+      const h = await p.locator('header.navbar').evaluate((e) => e.getBoundingClientRect().height);
+      assert.ok(h <= 80, `${width}: header is one row (${h}px)`);
+      const box = await p.locator('#auth-button').boundingBox();
+      assert.ok(box.height >= 44 && box.width >= 44, `${width}: sign in target`);
+      await ctxN.close();
+    }
+    const wide = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 700, height: 700 } });
+    const wp = await wide.newPage();
+    await wp.goto(server.base + '/');
+    assert.equal(await wp.locator('header nav a[href="/how-it-works"]').isVisible(), true, '700: header links show');
+    await wide.close();
   });
 } finally {
   await browser.close();

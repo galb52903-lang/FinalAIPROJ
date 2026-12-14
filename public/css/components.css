@@ -110,3 +110,28 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 2.5rem
 .toast svg { width: 20px; height: 20px; flex: none; }
 .toast--success { background: var(--chip-success-bg); color: var(--chip-success-fg); }
 .toast--error { background: var(--chip-danger-bg); color: var(--chip-danger-fg); }
+
+/* ---- App shell (folded from shell.css, Sable). Header, banners, footer, install hint. ---- */
+.brand { font-weight: 700; font-size: 1.25rem; color: var(--color-text); text-decoration: none; min-height: var(--target); display: inline-flex; align-items: center; white-space: nowrap; flex: none; }
+.navbar__nav { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-right: auto; }
+.navbar__nav a { color: var(--color-text); min-height: var(--target); display: inline-flex; align-items: center; font-size: var(--text-subhead); font-weight: 500; white-space: nowrap; }
+/* Current page: bold + thick underline in the text colour. Accent text on glass fails 4.5:1 (4.13:1 measured over a teal photo). */
+.navbar__nav a[aria-current="page"] { font-weight: 700; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+.navbar__actions { display: flex; align-items: center; gap: var(--space-2); flex: none; white-space: nowrap; }
+.navbar__actions .btn { white-space: nowrap; }
+.shell-banners { display: grid; gap: var(--space-2); max-width: var(--measure); margin: var(--space-2) auto 0; padding: 0 var(--space-4); }
+.shell-banners .banner { align-items: center; }
+.banner .btn { margin-left: auto; min-height: var(--target); }
+.install-hint { max-width: var(--measure); margin: var(--space-2) auto 0; padding: 0 var(--space-4); }
+.site-footer { padding-top: 0; }
+.site-footer nav ul { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.site-footer a { min-height: var(--target); display: inline-flex; align-items: center; }
+.offline-page { min-height: 70dvh; display: grid; align-content: center; }
+.tabbar__item[hidden] { display: none; }
+/* Phones: brand and account button share row 1, the section links take row 2 (no wrapped brand at 360 px).
+   The header scrolls away on phones: the tab bar is the persistent navigation, and a 2-row sticky bar would cover content. */
+@media (max-width: 40rem) {
+  .navbar { flex-wrap: wrap; position: static; padding-bottom: var(--space-1); }
+  .navbar__actions { margin-left: auto; }
+  .navbar__nav { order: 3; flex: 1 1 100%; margin-right: 0; }
+}
