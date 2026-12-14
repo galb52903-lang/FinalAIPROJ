@@ -21,6 +21,9 @@ export function parseDiff(text) {
   return { summary, files };
 }
 
+/** "3 added, 1 removed" for screen readers. */
+export const countsText = (f) => `${f.added} added, ${f.removed} removed`;
+
 const SIGN = { add: '+', del: '-', ctx: ' ', hunk: '' };
 const SR = { add: 'Added: ', del: 'Removed: ' };
 
@@ -41,7 +44,10 @@ export function renderDiff(text) {
     root.append(h('details', { class: 'diff__file', open: true },
       h('summary', { class: 'diff__file-head' },
         h('span', { class: 'diff__path' }, f.path),
-        h('span', { class: 'diff__counts' }, `${f.isNew ? 'new file, ' : ''}+${f.added} −${f.removed}`)),
+        h('span', { class: 'diff__counts' },
+          f.isNew ? 'New file ' : null,
+          h('span', { 'aria-hidden': 'true' }, `+${f.added} \u2212${f.removed}`),
+          h('span', { class: 'visually-hidden' }, countsText(f)))),
       rows));
   }
   return root;

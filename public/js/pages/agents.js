@@ -5,7 +5,8 @@
 // All model output is rendered as text (chat.js, diff-view.js). No innerHTML, no inline styles.
 import { h, clear, button, field, badge, banner, openSheet, showToast, errorState, loadingState, emptyState } from '../ui/components.js';
 import { createChatPanel } from '../agents/chat.js';
-import { renderDiff } from '../agents/diff-view.js';
+import { renderDiff, parseDiff } from '../agents/diff-view.js';
+import { shortDate, timeOfDay } from '../ui/format.js';
 import { makeProposals, statusView, actionsFor, OPEN } from '../agents/proposals.js';
 
 const MAX_REQUEST = 8000;
@@ -23,7 +24,7 @@ export default async function render(root, ctx = {}, deps = {}) {
   const refresh = button({ label: 'Refresh prices', variant: 'secondary', onClick: refreshPrices });
   const listEl = h('div', { class: 'agents__list' }, loadingState(4, 'Loading agents'));
   const detail = h('section', { class: 'agents__detail', 'aria-label': 'Agent' });
-  root.append(h('div', { class: 'page agents' },
+  root.append(h('div', { class: 'agents' },
     h('header', { class: 'agents__head' },
       h('h1', null, 'Agents'),
       counter,
@@ -51,16 +52,16 @@ export default async function render(root, ctx = {}, deps = {}) {
     const ul = h('ul', { class: 'agents__cards', role: 'list' });
     for (const a of state.agents) {
       const selected = state.selected === a.name;
-      ul.append(h('li', { class: `agent-card${selected ? ' agent-card--selected' : ''}` },
+      ul.append(h('li', { class: `agent-card${selected ? ' agent-card--selected' : ''}`, 'aria-current': selected ? 'true' : null },
         h('h2', { class: 'agent-card__name' }, a.display_name, h('span', { class: 'agent-card__id' }, a.name)),
-        h('div', { class: 'agent-card__meta' }, badge(`${a.model_alias} · ${a.model_id}`, 'info')),
+        h('div', { class: 'agent-card__meta' }, badge(`${a.model_alias} · ${a.model_id}`, 'info'), selected ? badge('Selected', 'accent', { iconName: 'check' }) : null),
         h('p', { class: 'agent-card__desc' }, a.description),
         h('details', { class: 'agent-card__more' },
           h('summary', null, 'Personality and knowledge'),
           h('p', null, a.personality || 'No personality section.'),
           h('p', { class: 'agent-card__kpath' }, `Knowledge folder: ${a.knowledge_path} (${a.knowledge_files.length} files)`),
           h('ul', { class: 'agent-card__files' }, a.knowledge_files.map((f) => h('li', null, h('code', null, f))))),
-        button({ label: selected ? 'Open' : `Open ${a.display_name}`, variant: selected ? 'primary' : 'secondary', onClick: () => select(a.name), attrs: { 'aria-pressed': String(selected) } })));
+        button({ label: `Open ${a.display_name}`, variant: 'secondary', onClick: () => select(a.name) })));
     }
     listEl.append(ul);
   }
@@ -117,7 +118,7 @@ export default async function render(root, ctx = {}, deps = {}) {
     proposals.poll(id, { signal: ctrl.signal }).then((row) => {
       pollers.delete(p);
       if (ctrl.signal.aborted || !row) return;
-      if (row.timedOut) showToast('The proposal is taking too long. Reload later or reject it.', { tone: 'error' });
+      if (row.timedOut) showToast('This proposal is taking longer than expected. Reload later to see the result.', { tone: 'error' });
       else if (row.status === 'ready') showToast('A proposal is ready to review.', { tone: 'success' });
       else if (row.status === 'failed') showToast('The proposal failed. See the reason in the list.', { tone: 'error' });
       if (state.selected === agent.name) paintProposals(agent, proposalList);
@@ -149,7 +150,7 @@ export default async function render(root, ctx = {}, deps = {}) {
     const li = h('li', { class: 'proposal' },
       h('div', { class: 'proposal__head' },
         badge(sv.label, sv.tone),
-        h('time', { class: 'proposal__time', datetime: row.created_at }, new Date(row.created_at).toLocaleString())),
+        h('time', { class: 'proposal__time', datetime: row.created_at }, `${shortDate(row.created_at)}, ${timeOfDay(row.created_at)}`)),
       h('p', { class: 'proposal__request' }, row.request.length > 280 ? `${row.request.slice(0, 279)}…` : row.request),
       row.status === 'failed' && row.error ? h('p', { class: 'proposal__error' }, row.error) : null,
       row.status === 'approved' ? banner('Not committed. The approval was used but the commit did not happen. Reject it and propose again.', { tone: 'warning' }) : null,
@@ -177,15 +178,30 @@ export default async function render(root, ctx = {}, deps = {}) {
     return li;
   }
 
-  function confirmApprove(row, agent, listEl2, note) {
+  async function confirmApprove(row, agent, listEl2, note) {
+    // Load the stored diff first, so the sheet can name every file that will be committed.
+    let full;
+    try { full = await proposals.get(row.id); } catch (err) { note.replaceChildren(banner(err.message, { tone: 'danger' })); return; }
+    const paths = parseDiff(full?.diff ?? '').files.map((f) => f.path);
     const left = state.used === null ? null : state.limit - state.used;
     const ok = button({ label: 'Approve and commit', full: true });
+    const changes = h('div', { class: 'proposal__diff' });
+    const show = button({
+      label: 'Show changes', variant: 'plain',
+      onClick: () => {
+        if (changes.firstChild) { clear(changes); show.lastChild.textContent = 'Show changes'; return; }
+        changes.append(renderDiff(full?.diff ?? ''));
+        show.lastChild.textContent = 'Hide changes';
+      },
+    });
     const sheet = openSheet({
       title: 'Commit this change?',
       content: h('div', null,
-        h('p', null, `This commits ${agent.display_name}'s proposal to main as one commit, and Netlify deploys it.`),
-        h('p', null, left === null ? 'It uses one of this month’s approvals.' : `It uses 1 of your ${left} remaining approvals this month.`),
-        h('p', null, 'Check the changes first: what you see is exactly what will be committed.'),
+        h('p', null, `This commits ${agent.display_name}\u2019s proposal to main as one commit, and Netlify deploys it.`),
+        h('p', null, `${paths.length} ${paths.length === 1 ? 'file' : 'files'}:`),
+        h('ul', { class: 'agents__sheet-files' }, paths.map((p) => h('li', null, h('code', null, p)))),
+        show, changes,
+        h('p', null, left === null ? 'It uses one of this month\u2019s approvals.' : `It uses 1 of your ${left} remaining approvals this month.`),
         ok),
     });
     ok.addEventListener('click', async () => {
@@ -223,7 +239,6 @@ export default async function render(root, ctx = {}, deps = {}) {
     try {
       const r = await apiFetch('/api/refresh-prices', { body: {} });
       refreshStatus.textContent = refreshMessage(r);
-      showToast('Prices refreshed.', { tone: 'success' });
     } catch (err) {
       refreshStatus.textContent = refreshErrorMessage(err);
     } finally { refresh.setLoading(false); }
@@ -234,18 +249,34 @@ export default async function render(root, ctx = {}, deps = {}) {
 }
 
 /** Success text for POST /api/refresh-prices {rows_upserted, series_count, fetched_at, missing_series}. */
-export function refreshMessage(r = {}) {
-  const when = r.fetched_at ? new Date(r.fetched_at).toLocaleString() : 'now';
-  const base = `Updated ${r.rows_upserted ?? 0} price rows for ${r.series_count ?? 0} series (${when}).`;
+export function refreshMessage(r = {}, now = new Date()) {
+  const rows = r.rows_upserted ?? 0;
+  const series = r.series_count ?? 0;
+  const when = r.fetched_at ? shortDate(r.fetched_at, now) : shortDate(now, now);
+  const base = `Prices updated. ${rows} new ${rows === 1 ? 'row' : 'rows'} for ${series} price series, as of ${when}. BLS figures are preliminary.`;
   const missing = Array.isArray(r.missing_series) ? r.missing_series : [];
   return missing.length ? `${base} No data came back for: ${missing.join(', ')}.` : base;
 }
 
-/** Error text: the 12-hour cooldown and the BLS daily quota are both 429; the server message says which. */
-export function refreshErrorMessage(err) {
+const COOLDOWN_HOURS = 12;
+
+/**
+ * Error text, mapped by error code; the server's own text is never shown. Both 429s use the code
+ * rate_limited today: the 12-hour cooldown message carries the last refresh time (ISO), the BLS quota
+ * one does not, so that is how they are told apart (handoff to Remy: a distinct code would be better).
+ */
+export function refreshErrorMessage(err, now = Date.now()) {
   if (err?.code === 'offline') return err.message;
-  if (err?.status === 429) return `Not refreshed: ${err.message || 'try again later.'}`;
-  if (err?.status === 502) return 'Not refreshed: the BLS service is not responding. Try again later.';
-  if (err?.status === 403) return 'Only Circlo admins can refresh prices.';
-  return `Not refreshed: ${err?.message || 'something went wrong.'}`;
+  if (err?.status === 429) {
+    const iso = /\d{4}-\d{2}-\d{2}T[\d:.]+Z/.exec(String(err.body?.message ?? err.message ?? ''));
+    if (iso) {
+      const hours = Math.max(1, Math.ceil((Date.parse(iso[0]) + COOLDOWN_HOURS * 3600_000 - now) / 3600_000));
+      return `Not refreshed: You can refresh prices again in about ${hours} ${hours === 1 ? 'hour' : 'hours'}.`;
+    }
+    return 'Not refreshed: Today\u2019s BLS limit is used up. Try again tomorrow.';
+  }
+  if (err?.status === 502) return 'Not refreshed: The BLS service isn\u2019t responding. Try again later.';
+  if (err?.status === 403) return 'Not refreshed: Only Circlo admins can refresh prices.';
+  if (err?.status === 401) return 'Not refreshed: Your session ended. Log in again.';
+  return 'Not refreshed: Something went wrong. Try again.';
 }

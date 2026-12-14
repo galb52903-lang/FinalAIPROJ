@@ -111,6 +111,8 @@ export function createChatPanel({ agent, deps = {} }) {
     const reply = bubble('assistant', body);
     log.append(reply);
     controller = new AbortController();
+    // Screen readers wait for the whole reply instead of announcing every token.
+    log.setAttribute('aria-busy', 'true');
     send.setLoading(true); stop.hidden = false;
     let acc = '';
     let pending = false;
@@ -132,6 +134,7 @@ export function createChatPanel({ agent, deps = {} }) {
       else messages.pop(); // keep user/assistant alternation for the next request
     } finally {
       controller = null;
+      log.setAttribute('aria-busy', 'false');
       send.setLoading(false); stop.hidden = true;
       turnsNote.textContent = `${messages.length} of ${MAX_TURNS} messages in this chat.`;
       input.input.focus();

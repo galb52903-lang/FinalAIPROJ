@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSseFrames, streamChat, stopNotice } from '../../public/js/agents/sse.js';
 import { parseMarkdown, parseInline } from '../../public/js/agents/chat.js';
-import { parseDiff } from '../../public/js/agents/diff-view.js';
+import { parseDiff, countsText } from '../../public/js/agents/diff-view.js';
 import { makeProposals, statusView, actionsFor, friendlyDbError, POLL_MS } from '../../public/js/agents/proposals.js';
 import { refreshMessage, refreshErrorMessage } from '../../public/js/pages/agents.js';
 import { unifiedDiff } from '../../netlify/functions/_lib/diff.mjs';
@@ -67,6 +67,7 @@ test('parseDiff reads the server diff: summary, files, counts, line kinds', () =
   assert.deepEqual(d.files.map((f) => [f.path, f.isNew, f.added, f.removed]), [['docs/a.md', false, 1, 1], ['docs/b.md', true, 1, 0]]);
   assert.deepEqual(d.files[0].lines.map((l) => l.kind), ['hunk', 'ctx', 'del', 'add']);
   assert.equal(d.files[0].lines[3].text, 'z');
+  assert.equal(countsText(d.files[0]), '1 added, 1 removed');
 });
 
 test('proposal states: approved means Not committed and offers Reject, not Approve', () => {
@@ -74,7 +75,9 @@ test('proposal states: approved means Not committed and offers Reject, not Appro
   assert.deepEqual(actionsFor({ status: 'approved' }), { viewDiff: true, approve: false, reject: true });
   assert.deepEqual(actionsFor({ status: 'ready' }), { viewDiff: true, approve: true, reject: true });
   assert.deepEqual(actionsFor({ status: 'committed' }), { viewDiff: true, approve: false, reject: false });
-  assert.deepEqual(actionsFor({ status: 'running' }), { viewDiff: false, approve: false, reject: false });
+  assert.deepEqual(actionsFor({ status: 'running' }), { viewDiff: false, approve: false, reject: true });
+  assert.deepEqual(actionsFor({ status: 'queued' }), { viewDiff: false, approve: false, reject: true });
+  assert.deepEqual(actionsFor({ status: 'rejected' }), { viewDiff: false, approve: false, reject: false });
   assert.match(friendlyDbError({ code: '54000', message: 'daily limit of 10 proposals reached' }), /10 proposals/);
 });
 
@@ -100,12 +103,28 @@ test('proposals.create: rpc first, then the background call with a 20-minute tok
   assert.deepEqual(sleeps, [POLL_MS, POLL_MS]);
 });
 
-test('Refresh prices: success, missing series, cooldown and quota 429s are all distinct messages', () => {
-  assert.match(refreshMessage({ rows_upserted: 120, series_count: 6, fetched_at: '2026-12-14T10:00:00Z', missing_series: [] }), /^Updated 120 price rows for 6 series/);
-  assert.match(refreshMessage({ rows_upserted: 100, series_count: 6, missing_series: ['WPU101'] }), /No data came back for: WPU101\./);
-  assert.equal(refreshErrorMessage({ status: 429, code: 'rate_limited', message: 'Prices were refreshed under 12 hours ago.' }), 'Not refreshed: Prices were refreshed under 12 hours ago.');
-  assert.equal(refreshErrorMessage({ status: 429, code: 'rate_limited', message: 'The BLS daily quota is used up.' }), 'Not refreshed: The BLS daily quota is used up.');
-  assert.match(refreshErrorMessage({ status: 502 }), /BLS service/);
+test('Refresh prices: success copy, missing series, cooldown and quota 429s mapped by the page', () => {
+  const now = new Date('2026-12-14T15:00:00Z');
+  assert.equal(refreshMessage({ rows_upserted: 120, series_count: 6, fetched_at: '2026-12-14T10:00:00Z', missing_series: [] }, now),
+    'Prices updated. 120 new rows for 6 price series, as of Dec 14. BLS figures are preliminary.');
+  assert.match(refreshMessage({ rows_upserted: 100, series_count: 6, missing_series: ['WPU101'] }, now), /No data came back for: WPU101\.$/);
+  const cooldown = { status: 429, code: 'rate_limited', message: 'Prices were refreshed at 2026-12-14T10:00:00.000Z. You can refresh again 12 hours after that.' };
+  assert.equal(refreshErrorMessage(cooldown, Date.parse('2026-12-14T15:00:00Z')), 'Not refreshed: You can refresh prices again in about 7 hours.');
+  assert.equal(refreshErrorMessage(cooldown, Date.parse('2026-12-14T21:59:00Z')), 'Not refreshed: You can refresh prices again in about 1 hour.');
+  assert.equal(refreshErrorMessage({ status: 429, code: 'rate_limited', message: 'The BLS daily request limit is used up. Prices stay as of the last refresh.' }),
+    'Not refreshed: Today\u2019s BLS limit is used up. Try again tomorrow.');
+  assert.match(refreshErrorMessage({ status: 502, message: 'BLS returned no values' }), /^Not refreshed: The BLS service/);
+  assert.doesNotMatch(refreshErrorMessage({ status: 500, message: 'server detail' }), /server detail/);
+});
+
+test('Wren review: no aria-pressed, no toLocaleString, aria-busy while streaming, curly apostrophe', () => {
+  const page = readFileSync(path.join(ROOT, 'public/js/pages/agents.js'), 'utf8');
+  assert.doesNotMatch(page, /aria-pressed|toLocaleString|class: 'page agents'|showToast\('Prices/);
+  assert.match(page, /'aria-current': selected \? 'true' : null/);
+  assert.match(page, /\\u2019s proposal/);
+  const chat = readFileSync(path.join(ROOT, 'public/js/agents/chat.js'), 'utf8');
+  assert.match(chat, /setAttribute\('aria-busy', 'true'\)/);
+  assert.match(chat, /setAttribute\('aria-busy', 'false'\)/);
 });
 
 test('no innerHTML, outerHTML, insertAdjacentHTML or inline style attributes in Agent Console browser code', () => {

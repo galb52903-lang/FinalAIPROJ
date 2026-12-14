@@ -8,7 +8,7 @@ const normalize = (raw) => (typeof raw === 'string' ? raw.trim().replace(/\s+/g,
 
 async function defaultReadCache(key) {
   try {
-    const { getClient } = await import('./supabase.js');
+    const { getClient } = await import('../supabase.js');
     const { data, error } = await getClient()
       .from('geocode_cache')
       .select('lat, lon, label')
@@ -21,12 +21,12 @@ async function defaultReadCache(key) {
 }
 
 async function defaultIsSignedIn() {
-  const { getSession } = await import('./auth.js');
+  const { getSession } = await import('../auth.js');
   return Boolean(await getSession());
 }
 
 async function defaultCallGeocode(key) {
-  const { apiFetch } = await import('./api.js');
+  const { apiFetch } = await import('../api.js');
   return apiFetch('/api/geocode', { body: { query: key } });
 }
 

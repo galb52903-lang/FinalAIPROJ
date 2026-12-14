@@ -89,11 +89,13 @@ export function statusView(row) {
   }
 }
 
-/** Which actions a row offers. Reject is offered for 'approved' too (commit failed), per the plan. */
+/** Which actions a row offers. Reject is offered for 'approved' too (commit failed), per the plan,
+ *  and for queued/running rows, so a stuck proposal can be cleared. */
 export function actionsFor(row) {
   return {
     viewDiff: ['ready', 'approved', 'committed'].includes(row?.status),
     approve: row?.status === 'ready',
-    reject: ['ready', 'failed', 'approved'].includes(row?.status),
+    // queued/running too: reject_agent_proposal allows it, and the background run then cannot save a result.
+    reject: ['queued', 'running', 'ready', 'failed', 'approved'].includes(row?.status),
   };
 }

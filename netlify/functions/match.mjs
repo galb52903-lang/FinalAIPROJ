@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 import { json, error, readJson, requireMethod, pgError } from './_lib/http.mjs';
 import { rankMatches, co2eAvoided, priceInsight, seriesFor, warmKeyFor, assertWeights } from './_lib/scoring.mjs';
 
-export const config = { path: '/api/match' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_LISTINGS = 500;
