@@ -30,9 +30,14 @@ export function makeGuard(deps, env = process.env) {
     if (!token) return { error: error(401, 'unauthenticated', UNAUTHENTICATED) };
 
     let d;
-    let claims;
     try {
       d = typeof deps === 'function' ? await deps(token) : deps;
+    } catch {
+      // A missing or wrong Supabase setting is a server problem, not a bad token.
+      return { error: error(503, 'unavailable', 'Sign-in is not available right now. Try again in a moment.') };
+    }
+    let claims = null;
+    try {
       claims = await d.verifyToken(token);
     } catch {
       claims = null;

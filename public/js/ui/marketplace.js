@@ -1,6 +1,6 @@
 // Shared DOM helpers for the marketplace pages (Wren). Safe DOM only (components.js h(); no innerHTML).
-import { h, badge, insightChip, co2eChip, categoryBadge, verifiedBadge, icon, errorState, offlineState } from './components.js';
-import { co2e, categoryLabel, conditionLabel, qty, money, miles, relativeTime, photoAlt, isOfflineError } from './format.js';
+import { h, badge, card, insightChip, co2eChip, categoryBadge, verifiedBadge, icon, errorState, offlineState } from './components.js';
+import { categoryLabel, conditionLabel, qty, money, miles, relativeTime, photoAlt, isOfflineError } from './format.js';
 
 export const EPA_WARM_URL = 'https://www.epa.gov/waste-reduction-model';
 export const PLACE_KEY = 'circlo.place';
@@ -78,7 +78,7 @@ export function listingCard(row, { url, insight, tons, miles: mi } = {}) {
   const chips = [categoryBadge(categoryLabel(row.category)), verifiedBadge(row.business?.verification), insight?.label ? insightChip({ label: insight.label }) : null, co2eChip(tons)];
   return card({ media, title: row.title, meta, href: `/listing/${row.id}`, chips });
 }
-import { card } from './components.js';
+
 
 export function conditionBadge(c) { return c ? badge(conditionLabel(c), 'neutral') : null; }
 export const ago = (d) => relativeTime(d);
