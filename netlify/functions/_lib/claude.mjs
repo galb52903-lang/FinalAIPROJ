@@ -86,6 +86,7 @@ export const PROPOSE_TOOL = {
   description: 'Record a proposed change for the super admin to review. It does NOT commit anything. ' +
     'Give the complete new content of each file. Call it once, when the change is ready.',
   strict: true,
+  eager_input_streaming: true, // inputs are validated in code after the stream ends
   input_schema: {
     type: 'object',
     additionalProperties: false,
@@ -113,6 +114,7 @@ export const READ_TOOL = {
   name: 'read_file',
   description: 'Read the current content of one repository file on main. Large files are cut at 60 KB.',
   strict: true,
+  eager_input_streaming: true, // inputs are validated in code after the stream ends
   input_schema: {
     type: 'object',
     additionalProperties: false,
