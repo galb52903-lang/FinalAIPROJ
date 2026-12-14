@@ -16,6 +16,12 @@
 --     users or passwords here.
 -- Remove: delete from public.businesses where id::text like 'de000000-%';  (cascades to all demo rows)
 --
+-- COORDINATES ARE APPROXIMATE DEMO CENTRES. Business, listing and geocode_cache lat/lon below are rounded
+-- hand-picked points near each town, NOT Open-Meteo results (for ZIP 33127 Open-Meteo gives the Miami
+-- city centre, 25.77427, -80.19366; the seed has 25.8010, -80.2030). Differences of a few miles are
+-- expected and harmless for demo distances. cache_geocode() never overwrites an existing entry, so a
+-- signed-in lookup of a seeded ZIP keeps the demo value.
+--
 -- Runs as the owner, so the listing triggers' user-only rules do not apply, but the hazard prescreen
 -- still runs: no demo text contains a prescreen word (the seed test asserts hazard_flag = false).
 
@@ -81,8 +87,7 @@ on conflict (id) do nothing;
 
 -- geocode_cache: the demo area's ZIP codes, so anonymous visitors can search "near 33127" without a
 -- geocoding call (anonymous users cannot call /api/geocode). Keys are lower-case, trimmed ZIPs, as
--- cache_geocode() stores them. Coordinates are approximate ZIP-area centers for DEMO use (unverified
--- against Open-Meteo; a real lookup by a signed-in user never overwrites an existing entry).
+-- cache_geocode() stores them. Coordinates are approximate DEMO centres, not Open-Meteo values (see the header; a real lookup by a signed-in user never overwrites an existing entry).
 insert into public.geocode_cache (query, lat, lon, label) values
   ('33127', 25.8010, -80.2030, 'Miami, FL 33127 (demo)'),
   ('33101', 25.7743, -80.1937, 'Miami, FL 33101 (demo)'),

@@ -37,7 +37,7 @@ test('the AI reason is labelled unverified on the review page', () => {
 });
 
 test('policy copy names categories but never the pre-screen keyword list', () => {
-  const copy = [read('js/pages/policy.js').replace(/^\s*//.*$/gm, ''), ...PROHIBITED_ITEMS.map((i) => `${i.title} ${i.why}`), REVIEW_NOTICE].join('\n').toLowerCase();
+  const copy = [read('js/pages/policy.js').replace(/^\s*\/\/.*$/gm, ''), ...PROHIBITED_ITEMS.map((i) => `${i.title} ${i.why}`), REVIEW_NOTICE].join('\n').toLowerCase();
   assert.doesNotMatch(read('js/pages/policy.js'), /PRESCREEN_WORDS|PROHIBITED\b|prescreenReasons/);
   // Category names (for example "medical waste") must appear: suppliers need to know the rules. What must
   // not appear is how the automatic check works: no keyword lists, no "the check looks for the word…".
