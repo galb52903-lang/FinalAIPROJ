@@ -35,5 +35,12 @@ Done when: <testable criteria>
 ## Decisions and deploys
 
 - **Collect every "Decision for the user" from a wave** and ask them **together**, with a recommendation each.
-- **Decisions are already made in `docs/decisions/0001–0009`.** Experts propose changes; they do not reverse decisions.
+- **Decisions `docs/decisions/0001–0013` are accepted; `0014` is proposed (step 11).** Experts propose changes; they do not reverse decisions.
+
+## When no Agent tool is available (step 11 lesson)
+
+- **A subagent at the nesting limit cannot launch experts.**
+- **Do each expert's part yourself, in wave order,** using that expert's knowledge folder and skills.
+- **Label the work per expert** in the report, and still run every peer-review checklist.
+- **Say plainly in the report that the experts did not run as separate agents.**
 - **Batch production deploys.** Each costs 15 Netlify credits, and about 13 deploys a month fit the Free plan (netlify-engineer budget). Deploy only after the release gate passes.

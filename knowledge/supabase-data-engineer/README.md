@@ -11,6 +11,20 @@ Read everything here before answering. Prefer it over memory.
 | `examples/0002_ai_usage_rpc.sql` | Decision 0010 pattern: a function-only table written through a narrow `security definer` RPC, `bump_ai_usage(kind)`. No secret key. |
 | `examples/rls-test.sql` | Allow and deny checks, including "user cannot make themselves super_admin" and the `bump_ai_usage` checks (anon denied, own row only, no direct writes, unknown kind rejected) |
 
+## The real migrations (step 11)
+
+- **The worked examples here are small.** The project's real schema is in `supabase/migrations/`: 5 files, run in name order in the Supabase SQL Editor.
+- **Its tests are in `tests/db/`:**
+  - `bash tests/db/run-db-tests.sh` applies every migration on local Postgres, on top of `tests/db/supabase-shim.sql`.
+  - The shim mimics Supabase's default grants, so the revokes are tested.
+  - It runs `tests/db/rls.test.sql`: grants and RLS switches (section 0), plus allow and deny checks for every policy and RPC.
+- **Last run, 2026-12-14:** `ALL DB TESTS PASSED`.
+- **Lessons:**
+  - **A BEFORE trigger runs before the RLS `with check`.** The listings trigger can therefore turn a member's "publish" of a flagged listing into `pending_review`, instead of failing.
+  - **Inside a `security definer` function, `current_user` is the owner.** Triggers use `current_user in ('anon','authenticated')` to tell a direct client write from a reviewed RPC write.
+  - **Trigger functions fire even when `execute` is revoked from the caller.** Test 1 inserts into `auth.users` as `supabase_auth_admin`.
+  - **Check grants directly** (`has_column_privilege`). Otherwise a test can pass because a second layer, such as a trigger, caught the problem.
+
 ## Run the RLS test
 
 ```bash

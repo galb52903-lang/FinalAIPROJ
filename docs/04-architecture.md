@@ -49,13 +49,16 @@ Retrieved 2026-12-14. Sources are listed at the end.
 
 | Table | Key columns | Row level security (summary) |
 | --- | --- | --- |
-| `profiles` | id (= auth.users.id), display_name, role (`user` or `super_admin`), business_id | Read and update own row; **role can never be changed by the user** |
-| `businesses` | id, name, city, zip, lat, lon, verification (`none`, `email`, `verified`), created_by | Anyone can read public fields; members can update their own business |
-| `listings` | id, business_id, status (`draft`, `pending_review`, `published`, `sold`, `expired`), category, subtype, title, description, condition, quantity, unit, weight_lbs, price, price_unit, warm_material, ai_confidence, hazard_flag, lat, lon, pickup_from, expires_at | Anyone can read `published` listings; members of the business can do everything with their own listings; only `super_admin` can move `pending_review` to `published` |
+| `profiles` | id (= auth.users.id), display_name, role (`user` or `super_admin`), business_id | Created by a trigger on sign-up; read own row (super admin reads all); update `display_name` only. **Role and business can never be changed by the user** (no column grant + guard trigger) |
+| `businesses` | id, name, city, zip, lat, lon, verification (`none`, `email`, `verified`), verified_at | Anyone can read; created only by `create_business()` (one per user, decision 0014 proposed); members update name, place; only `set_business_verification()` (super admin) changes verification |
+| `business_contacts` | business_id, email, phone | Signed-in, non-anonymous users read; members update their own |
+| `listings` | id, business_id, status (`draft`, `pending_review`, `published`, `rejected`, `sold`, `expired`), category, subtype, title, description, condition, quantity, unit, weight_lbs, price, price_unit, warm_material, ai_confidence, hazard_flag, not_hazardous_declared, lat, lon, pickup_from, expires_at | Anyone can read `published` listings; members manage their own business's listings; a trigger raises `hazard_flag` on prohibited keywords and turns a member's "publish" of a flagged or queued listing into `pending_review`; only `review_listing()` (super admin, logged) publishes or rejects from the queue |
 | `listing_photos` | listing_id, storage_path, position | Follows the parent listing |
 | `needs` | id, business_id, category, subtype, qty_min, qty_max, unit, max_distance_mi, budget, wanted_by | Read and write by own business only |
-| `conversations` | id, listing_id, buyer_business_id, supplier_business_id | Only the two participating businesses |
-| `messages` | id, conversation_id, sender_id, body, created_at | Read and insert only by participants |
+| `listing_reports` | listing_id, reporter_id, reason, note | Signed-in users report published listings (one each); three reports hide the listing; reporter and super admin read |
+| `conversations` | id, listing_id, buyer_business_id, supplier_business_id | Only the two participating businesses; created only by `start_conversation()` (20 new a day) |
+| `messages` | id, conversation_id, sender_id, body, created_at | Read and insert only by participants; `sender_id` is always the caller; no edit or delete |
+| `conversation_reads` | conversation_id, user_id, last_read_at | Own rows; written by `mark_conversation_read()` |
 | `ai_usage` | user_id, day, kind, count | Read own; written only through `bump_ai_usage(kind)` (decision 0010) |
 | `geocode_cache` | query, lat, lon, label, fetched_at | Written through a narrow RPC; read by anyone |
 | `price_index` | series_id, period, value, fetched_at | Written through a narrow RPC (see open point in decision 0010); read by anyone |
@@ -77,11 +80,23 @@ Supabase rules to follow, from its docs:
 
 A worked example with tests is in `knowledge/supabase-data-engineer/examples/0002_ai_usage_rpc.sql`.
 
+## Login (Supabase Auth, step 11)
+
+- **Methods.** Email and password (sign up, log in, forgot password, log out), plus **Continue with Google** (`signInWithOAuth`, provider `google`).
+- **Browser client.** `createClient(SUPABASE_URL, publishable key, { auth: { flowType: 'pkce', detectSessionInUrl: true } })`. Never the secret key.
+- **Email links** use `token_hash` links to `/auth/confirm` (verify on tap), so they work on any device.
+- **Profiles.** A trigger creates a `profiles` row with role `user` at sign-up. The super admin is promoted by hand (`supabase/manual/promote-super-admin.sql`).
+- **Functions.** Every function verifies the token with `getClaims` and reads the role from `profiles` with the user's own JWT.
+- **Details.**
+  - Design: `knowledge/supabase-auth-engineer/` and decision 0014 (proposed).
+  - Screens: `docs/auth-screens-spec.md`.
+  - Manual set-up: `docs/build-plan.md`.
+
 ## Photos (Supabase Storage)
 
 - **Private bucket `listing-photos`.** Buckets are private by default. A public bucket would expose every file, drafts included, to anyone who has its path.
 - **Upload policy.** Users may upload only to the folder `<business_id>/<listing_id>/`. Use `storage.foldername(name)` in the policy, as in Supabase's per-user folder example.
-- **Display.** Photos are shown through **signed URLs** created for published listings. A signed URL skips the policy check, because Storage checked the policies when it created the URL.
+- **Display.** Photos are shown through **signed URLs** created for published listings. A signed URL skips the policy check, because Storage checked the policies when it created the URL. Because no function holds a secret key (decision 0010), the **browser** creates them: a storage select policy lets anyone read files in the folder of a *published* listing; drafts and pending listings stay private (decision 0014, proposed).
 - **Resize first.** The browser resizes to at most 1568 px on the long edge before upload. That matches Claude's recommended size and protects the 1 GB free storage.
 
 ## Search, distance and matching
@@ -113,12 +128,12 @@ netlify/functions/      identify-material, match, geocode, refresh-prices,
 netlify/functions/_lib/ auth (token + role check), rate-limit, claude, github, supabase,
                         models.mjs (model alias → API ID map)
 netlify/functions/_generated/  agents.json, built from .claude/agents/*.md at build time
-supabase/migrations/    SQL: tables, RLS policies, storage bucket and policies
+supabase/migrations/    SQL: tables, RLS policies, RPCs, storage bucket and policies (5 files, step 11)
 supabase/manual/        promote-super-admin.sql
 data/warm-v16.json      WARM factors used for CO2e
 data/bls-series.json    material category → PPI series mapping
 data/match-weights.json match score weights (see 01-use-case-and-scoring)
-tests/                  unit, contract (recorded fixtures), e2e (Playwright)
+tests/                  unit, contract (recorded fixtures), e2e (Playwright); tests/db/ RLS and RPC tests
 netlify.toml            build, functions, schedule (no headers)
 ```
 
@@ -146,6 +161,10 @@ netlify.toml            build, functions, schedule (no headers)
 - Supabase, Storage access control: https://supabase.com/docs/guides/storage/security/access-control
 - Supabase, API keys: https://supabase.com/docs/guides/api/api-keys
 - Supabase, `getClaims`: https://supabase.com/docs/reference/javascript/auth-getclaims
+- Supabase Auth, passwords: https://supabase.com/docs/guides/auth/passwords (2026-12-14)
+- Supabase Auth, Login with Google: https://supabase.com/docs/guides/auth/social-login/auth-google (2026-12-14)
+- Supabase Auth, redirect URLs: https://supabase.com/docs/guides/auth/redirect-urls (2026-12-14)
+- Supabase Auth, managing user data: https://supabase.com/docs/guides/auth/managing-user-data (2026-12-14)
 - Supabase pricing: https://supabase.com/pricing
 - Open-Meteo Geocoding API: https://open-meteo.com/en/docs/geocoding-api
 - Open-Meteo terms: https://open-meteo.com/en/terms

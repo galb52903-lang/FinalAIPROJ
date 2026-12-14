@@ -1,6 +1,6 @@
 # Agent brains
 
-Each agent in `.claude/agents/` has a model (its brain), a first name and a personality. They are set in each file's `model:` field and its **Personality** section. Decided in step 9 on 2026-12-14.
+Each agent in `.claude/agents/` has a model (its brain), a first name and a personality. They are set in each file's `model:` field and its **Personality** section. Decided in step 9 on 2026-12-14; Kit (`supabase-auth-engineer`) added in step 11.
 
 ## How the model was chosen
 
@@ -37,6 +37,7 @@ These are the costs that Circlo's *own functions* pay. In Claude Code, the agent
 | `ui-designer-apple-liquid-glass` | Sable | `sonnet` | Design judgment with measurable checks (contrast script, HIG rules) to back it up. | Calm and exacting about detail. Loves restraint: glass only where it helps, colour only where it means something, and contrast measured, not guessed. | [`knowledge/ui-designer-apple-liquid-glass/`](../knowledge/ui-designer-apple-liquid-glass/) |
 | `ux-designer-apple-hig` | Wren | `sonnet` | Flows and copy need good everyday judgment and empathy; specs are reviewed by Sable and QA. | Warm and plain-spoken. Speaks for the busy supplier on a loading dock, cuts every unnecessary step, and writes error messages that say what to do next. | [`knowledge/ux-designer-apple-hig/`](../knowledge/ux-designer-apple-hig/) |
 | `api-integration-expert` | Remy | `haiku` | Small, well-defined jobs: call three documented APIs, cache the results and record fixtures; examples and saved outputs guide it. | Brisk and literal. Reads the provider's terms before the endpoint, checks every response for warnings, and never calls a live API from a test. | [`knowledge/api-integration-expert/`](../knowledge/api-integration-expert/) |
+| `supabase-auth-engineer` | Kit | `sonnet` | Auth follows well-documented Supabase APIs; every rule is proven by RLS and node tests and reviewed by the (opus) security engineer, so mistakes are caught before they ship. | A patient gatekeeper. Walks every sign-in path end to end, including the expired link and the wrong device, and treats anything the browser says about a user's role as a rumour until the database confirms it. | [`knowledge/supabase-auth-engineer/`](../knowledge/supabase-auth-engineer/) |
 
 ## Changing a brain
 

@@ -1,6 +1,6 @@
 # Decision records
 
-Decisions 1 to 9 were made after the step 5 research; 10 to 13 after the step 10 reviews. All were accepted on 2026-12-14. Each file explains the decision, why it was made and what follows from it.
+Decisions 1 to 9 were made after the step 5 research; 10 to 13 after the step 10 reviews. 1 to 13 were accepted on 2026-12-14; 14 is proposed and waits for the user. Each file explains the decision, why it was made and what follows from it.
 
 | # | Decision | File |
 | --- | --- | --- |
@@ -17,5 +17,6 @@ Decisions 1 to 9 were made after the step 5 research; 10 to 13 after the step 10
 | 11 | Agents may not change public/sw.js (amends 0007) | [0011-no-agent-edits-to-sw.md](0011-no-agent-edits-to-sw.md) |
 | 12 | Agent Console limits; AI output schema change | [0012-agent-console-limits-and-ai-schema.md](0012-agent-console-limits-and-ai-schema.md) |
 | 13 | Before a commercial launch: BLS key and Open-Meteo plan | [0013-before-commercial-launch.md](0013-before-commercial-launch.md) |
+| 14 | **Proposed (step 11):** login design: PKCE, token-hash email links, profiles by trigger, one business per user, custom SMTP | [0014-auth-design.md](0014-auth-design.md) |
 
 New decisions get the next number. Superseded ones stay, with their status changed to "superseded by NNNN".

@@ -416,9 +416,47 @@ do $$ declare v uuid; begin
   v := public.create_agent_proposal('qa-engineer', 'one more');
   perform public.save_agent_proposal_result(v, 'ready', '--- diff', '[]');
   perform t.fails(format('select public.approve_agent_proposal(%L)', v), '54000', '12l 13th approval this month refused');
-  for i in 1..8 loop perform public.create_agent_proposal('qa-engineer', 'loop ' || i); end loop;
+  for i in 1..8 loop v := public.create_agent_proposal('qa-engineer', 'loop ' || i); end loop;   -- v: a queued proposal
   perform t.fails($q$ select public.create_agent_proposal('qa-engineer', 'eleventh today') $q$, '54000', '12m 11th proposal today refused');
+  perform t.fails(format('select public.save_agent_proposal_result(%L, %L, null, %L)', v, 'running', (select jsonb_agg(i) from generate_series(1, 11) i)), '23514', '12n more than 10 files refused');
 end $$;
+reset role;
+
+-- ===== 13. Coverage added by qa-engineer review (allow paths and the needs table) =====
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+do $$ begin
+  perform t.eq(t.affected($q$ update public.business_contacts set phone = '305 555 0199' where business_id = t.bid('Acme Pallets') $q$), 1::bigint, '13a member updates own contacts');
+  perform t.eq(t.affected($q$ update public.listing_photos set position = 1 where listing_id = t.lid('A pallets') $q$), 1::bigint, '13b member reorders own photos');
+  perform t.eq(t.n('select * from public.listing_reports'), 1::bigint, '13c reporter reads own report');
+  perform t.eq(t.n('select * from public.conversation_reads'), 1::bigint, '13d user reads own read marker');
+  perform t.eq(t.affected($q$ delete from storage.objects where name like t.bid('Acme Pallets') || '/' || t.lid('A draft pallets') || '/%' $q$), 1::bigint, '13e member deletes own file');
+  perform t.eq(t.affected($q$ delete from public.listing_photos where listing_id = t.lid('A draft pallets') $q$), 1::bigint, '13f member deletes own photo row');
+  perform t.eq(t.affected($q$ delete from public.listings where title = 'A draft pallets' $q$), 1::bigint, '13g member deletes own listing');
+end $$;
+insert into public.needs (business_id, category, qty_min, unit, max_distance_mi) values (t.bid('Acme Pallets'), 'wood', 10, 'pieces', 25);
+select t.denied($q$ insert into public.needs (business_id, category) values (t.bid('Beta Builders'), 'wood') $q$, '13h cannot create a need for another business');
+do $$ begin
+  perform t.eq(t.n('select * from public.needs'), 1::bigint, '13i member reads own needs');
+  perform t.eq(t.affected($q$ update public.needs set max_distance_mi = 50 $q$), 1::bigint, '13j member updates own need');
+end $$;
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  perform t.eq(t.n('select * from public.needs'), 0::bigint, '13k other business reads no needs');
+  perform t.eq(t.affected($q$ update public.needs set budget = 1 $q$), 0::bigint, '13l other business cannot update needs');
+  perform t.eq(t.affected($q$ delete from public.needs $q$), 0::bigint, '13m other business cannot delete needs');
+  perform t.eq(t.affected($q$ update public.listing_photos set position = 2 $q$), 0::bigint, '13n cannot reorder another business photos');
+  perform t.eq(t.affected($q$ delete from public.listing_photos $q$), 0::bigint, '13o cannot delete another business photo rows');
+end $$;
+reset role;
+set role anon; set request.jwt.claim.sub = '';
+select t.denied($q$ select * from public.needs $q$, '13p anon cannot read needs');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+do $$ begin perform t.eq(t.affected($q$ delete from public.needs $q$), 1::bigint, '13q member deletes own need'); end $$;
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+do $$ begin perform t.eq(t.n($q$ select * from public.audit_log where action = 'approve' $q$) >= 12, true, '13r super admin reads the audit log'); end $$;
 reset role;
 
 select 'ALL DB TESTS PASSED' as result;

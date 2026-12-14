@@ -15,7 +15,9 @@ Research date: 2026-12-14. Every file lists its sources (official docs, read on 
 | 5 | [05-agent-console-and-security.md](05-agent-console-and-security.md) | Agents page, chat streaming, background proposals, atomic GitHub commits, security rules, environment variables |
 | 6 | [06-trust-safety-compliance.md](06-trust-safety-compliance.md) | RCRA hazardous waste, prohibited items, verification, abuse limits, privacy |
 | 7 | [07-testing-and-accessibility.md](07-testing-and-accessibility.md) | Unit, contract, RLS, function and Playwright tests; WCAG 2.2 AA |
-| – | [expert-roster.md](expert-roster.md) | The 15 expert agents, their jobs, and the 17 skills they share |
+| – | [build-plan.md](build-plan.md) | What exists, migration order, the manual Supabase and Google Cloud steps, build waves (step 11) |
+| – | [auth-screens-spec.md](auth-screens-spec.md) | Sign up, log in, forgot password, Continue with Google: flow, copy and visuals (step 11) |
+| – | [expert-roster.md](expert-roster.md) | The 16 expert agents, their jobs, and the 18 skills they share |
 
 ## Key findings that shape the design
 
@@ -26,10 +28,11 @@ Research date: 2026-12-14. Every file lists its sources (official docs, read on 
 - **The Open-Meteo free API is non-commercial only.** It is fine for the MVP and demos. A commercial launch needs its paid plan (decision 0013).
 - **The BLS API works without a key** (v1: 25 queries a day), which is enough for one cached daily refresh. The PPI is an index, not a dollar price, so price insight combines the BLS trend with Circlo's own comparable listings.
 - **Supabase is deprecating the `anon` and `service_role` keys in early 2027.** Use `sb_publishable_…` in the browser and never the secret key.
+- **Supabase's built-in email sender reaches only the project's team, at 2 emails an hour.** Email sign-up and password reset for real users need custom SMTP (step 11).
 
 ## Decisions for the MVP
 
-All thirteen were accepted on 2026-12-14 (1 to 9 after the step 5 research, 10 to 13 after the step 10 reviews). Each one is recorded in [decisions/](decisions/README.md).
+All thirteen were accepted on 2026-12-14 (1 to 9 after the step 5 research, 10 to 13 after the step 10 reviews). Decision 14 (login design) is proposed in step 11 and waits for the user. Each one is recorded in [decisions/](decisions/README.md).
 
 1. The MVP covers listing with AI identification, search, matching, messaging, price insight and CO2e. Payments, subscriptions, logistics and analytics come later.
 2. Supabase provides the database, photo storage (private bucket and signed URLs) and login.
@@ -48,7 +51,8 @@ All thirteen were accepted on 2026-12-14 (1 to 9 after the step 5 research, 10 t
 ## Open questions
 
 - **Before a commercial launch (decision 0013):** register a free BLS API key (`BLS_API_KEY` in Netlify, which enables the v2 catalog to confirm series titles) and buy Open-Meteo's commercial plan.
-- How the scheduled `refresh-prices` function writes `price_index` without a user JWT (decision 0010 leaves this open).
+- How the scheduled `refresh-prices` function writes `price_index` without a user JWT. Until launch, the super admin triggers the refresh from the Agents page (the user's step 11 answer; docs/build-plan.md).
+- Custom SMTP for Supabase Auth: the built-in email reaches only project team members, at 2 an hour (decision 0014, proposed).
 - Which competitors to benchmark, and their fees. Competitor sites could not be opened in this session.
 - The exact titles of the BLS PPI series in the mapping, plus series for plastic resins and construction materials. Confirming titles needs the v2 catalog, so it waits for the BLS key above.
 - Whether to allow regulated non-hazardous industrial waste (for example scrap metal to licensed recyclers), and the Florida rules for scrap dealers and C&D debris.

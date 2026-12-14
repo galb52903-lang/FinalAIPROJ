@@ -101,7 +101,8 @@ create table public.agent_proposals (
   status text not null default 'queued'
     check (status in ('queued', 'running', 'ready', 'failed', 'approved', 'committed', 'rejected')),
   diff text check (char_length(diff) <= 400000),
-  files jsonb,
+  files jsonb check (files is null or (jsonb_typeof(files) = 'array' and jsonb_array_length(files) <= 10
+                                         and octet_length(files::text) <= 300000)),   -- docs/05: at most 10 files
   error text check (char_length(error) <= 2000),
   commit_sha text check (commit_sha ~ '^[0-9a-f]{40}$'),
   created_by uuid references auth.users (id) on delete set null,

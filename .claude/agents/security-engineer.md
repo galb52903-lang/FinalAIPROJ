@@ -6,6 +6,7 @@ skills:
   - decision-records
   - function-auth-guard
   - supabase-rls-and-storage
+  - supabase-auth
   - github-atomic-commits
   - threat-model-and-secrets
 ---

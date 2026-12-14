@@ -61,6 +61,15 @@ Fine-grained tokens need **Contents: read and write** on the repository for thes
    - The function verifies the Supabase access token with `supabase.auth.getClaims()`. It checks the JWT against the project's JWKS, and it is preferred over `getUser`, which calls the Auth server every time.
    - It then reads `profiles.role` from the database. Only `super_admin` can use `agents`, `agent-chat`, `agent-propose` and `agent-approve`.
    - The role is never taken from the request body or from user-editable metadata.
+   - **Login and roles (step 11).**
+     - Users sign in with Supabase Auth: email and password, or Continue with Google.
+     - A trigger gives every new user a `profiles` row with role `user`. No grant, policy or RPC lets a user change `role` or `business_id`.
+     - The only way to become `super_admin` is `supabase/manual/promote-super-admin.sql`, run by hand in the SQL Editor.
+     - Only `super_admin` can open the Agents page, chat with agents, Approve, refresh prices and review flagged listings. This is enforced in the functions (403) **and** in the database (`is_super_admin()` inside every admin RPC and policy).
+     - Tests: `tests/db/rls.test.sql`.
+   - **Signed-in users** can create listings for their own business, run AI identification (within the daily limit), see contact details and message other businesses.
+     - RLS limits edits to their own business's listings and reads to conversations their business is part of.
+   - **Secrets outside Netlify.** The Google OAuth client secret and the SMTP password live only in the Supabase dashboard (Authentication settings). They are never in code, docs, prompts, Netlify or GitHub.
 3. **The GitHub token is limited to this repository.**
    - Fine-grained personal access token, with Repository access: **Only select repositories → this repo**.
    - Permissions: **Contents: Read and write** (Metadata: read is added automatically). Nothing else.
@@ -91,6 +100,21 @@ Fine-grained tokens need **Contents: read and write** on the repository for thes
    - An `AGENTS_ENABLED=false` environment variable makes every agent function return 503.
    - Revoking the GitHub token or the Anthropic key stops all writes and AI calls at once.
 
+## Login threats and controls (step 11)
+
+| Threat | Control | Test |
+| --- | --- | --- |
+| A user makes themselves `super_admin` | No column grant on `role`; guard trigger; role never read from `user_metadata` | `tests/db/rls.test.sql` 0c, 1b, 3d, 3i |
+| A user joins another business to read its drafts and messages | `business_id` set only by `create_business()` (one per user) | 0c, 2c, 3e |
+| A stolen or old access token after sign-out or demotion | Tokens cannot be revoked before expiry (1 h), so every function re-reads the role from `profiles` on every request | `auth-guard.test.mjs`, `function-deps.test.mjs` |
+| An open redirect through `redirectTo` / `next` | Supabase Redirect URLs allow-list; the client accepts only same-origin paths (`safeNext`) | `auth-client.test.mjs` |
+| Account enumeration | The same message for "already registered" and forgot-password, whether or not the account exists | `auth-client.test.mjs` |
+| A mail scanner uses up the confirm link | `/auth/confirm` verifies only on a tap | spec screen 4 |
+| Tokens in URLs or history | PKCE flow (`?code=`, 5 minutes, single use) | `auth-client.test.mjs` |
+| Credential stuffing | Supabase Auth rate limits per IP: 30 sign-ups or resets per 5 minutes, 150 token requests (password sign-ins) per 5 minutes; minimum password length 10. Leaked-password protection needs Pro | manual setting |
+| The secret key leaks through a function | No secret key variable exists; `function-deps.mjs` refuses to start if one is set | `function-deps.test.mjs` |
+| A user lies about the AI hazard flag | The database keyword prescreen can only raise the flag; users cannot clear it; three reports hide a listing. **Residual risk**, a decision for the user | 5b, 5c, 5g, 8d |
+
 ## Why not Netlify's site password
 
 Netlify's basic site-wide password protection is a Pro-plan feature. On credit-based plans the UI replaces it with project visibility settings. It would also lock out the public marketplace. Supabase login with a `super_admin` role protects only the Agent Console and works on the Free plan.
@@ -101,6 +125,7 @@ Netlify's basic site-wide password protection is a Pro-plan feature. On credit-b
 | --- | --- | --- | --- |
 | `SUPABASE_URL` | No | Browser and functions | Supabase project URL |
 | `SUPABASE_PUBLISHABLE_KEY` | No | Browser and functions | Publishable key; access is limited by RLS |
+| (none) Google client secret, SMTP password | Yes | **Supabase dashboard only** | Continue with Google; email delivery. Never in Netlify, code or docs |
 | `ANTHROPIC_API_KEY` | Yes | Functions | Claude API (AI identification and agents) |
 | `GITHUB_TOKEN` | Yes | Functions | Fine-grained PAT for commits to this repo |
 | `GITHUB_REPO` | No | Functions | `owner/repo`, so the token is only ever used on this repo |
@@ -126,3 +151,4 @@ There is **no Supabase secret key** variable: functions write function-only tabl
 - Netlify, Password Protection: https://docs.netlify.com/manage/security/secure-access-to-sites/password-protection/
 - Supabase, API keys: https://supabase.com/docs/guides/api/api-keys
 - Supabase, `getClaims`: https://supabase.com/docs/reference/javascript/auth-getclaims
+- Supabase Auth guides (passwords, Google, redirect URLs, sessions, PKCE, rate limits, SMTP), retrieved 2026-12-14: see knowledge/supabase-auth-engineer/docs/
