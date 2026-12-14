@@ -116,3 +116,15 @@ test('a failed check writes nothing', async () => {
 test('sanitizes BUILD_ID', () => {
   assert.equal(checkEnv({ ...GOOD, BUILD_ID: 'a"; evil()//' }).buildId, 'aevil');
 });
+
+test('missing Supabase settings build in setup mode instead of failing', async () => {
+  const { setupModeConfig, renderSetupHeaders } = await import('../../scripts/build.mjs');
+  const cfg = setupModeConfig({});
+  assert.equal(cfg.setup, true);
+  assert.equal(cfg.key, '');
+  assert.equal(setupModeConfig({ SUPABASE_URL: 'https://abcdefghijklmnop.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x' }), null);
+  assert.equal(setupModeConfig({ SUPABASE_SERVICE_ROLE_KEY: 'x' }), null);
+  assert.equal(setupModeConfig({ OTHER: 'sb_secret_abc' }), null);
+  const h = renderSetupHeaders("connect-src 'self' __SUPABASE_ORIGIN__; img-src 'self' __SUPABASE_ORIGIN__");
+  assert.equal(h, "connect-src 'self'; img-src 'self'");
+});

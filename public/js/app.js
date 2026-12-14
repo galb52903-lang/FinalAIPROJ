@@ -44,6 +44,16 @@ async function registerServiceWorker() {
 }
 registerServiceWorker().catch((err) => console.error('service worker', err));
 
+// ---- Setup notice: the build ran without Supabase settings (scripts/build.mjs setup mode) ----
+import('/config.js').then((c) => {
+  if (c.SUPABASE_URL && c.SUPABASE_PUBLISHABLE_KEY) return;
+  const b = document.createElement('div');
+  b.className = 'banner banner--warning';
+  b.setAttribute('role', 'status');
+  b.textContent = 'Circlo is not connected to its database yet. Browsing, sign-in and listings will work once SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are set in Netlify and the site is redeployed.';
+  $('.shell-banners')?.prepend(b);
+}).catch(() => { /* no config.js in local dev */ });
+
 // ---- Router --------------------------------------------------------------------------------
 const router = startRouter({ root: $('#main'), routes });
 

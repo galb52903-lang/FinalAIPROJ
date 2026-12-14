@@ -68,12 +68,43 @@ export function renderConfig({ url, key, buildId }) {
   );
 }
 
+/**
+ * Setup mode: SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY is not set at all. The site still deploys (so the link
+ * works and shows a "setup needed" notice) with empty Supabase values and a CSP that allows no Supabase origin.
+ * Secret-key variables still fail the build; malformed values still fail it too.
+ */
+export function setupModeConfig(env) {
+  const url = (env.SUPABASE_URL || '').trim();
+  const key = (env.SUPABASE_PUBLISHABLE_KEY || '').trim();
+  if (url && key) return null;
+  const bad = Object.keys(env).filter((k) => FORBIDDEN_VAR.test(k) || (typeof env[k] === 'string' && env[k].trim().startsWith('sb_secret_')));
+  if (bad.length) return null;   // let checkEnv fail with its message
+  const buildId = (env.BUILD_ID || env.DEPLOY_ID || env.COMMIT_REF || String(Date.now())).replace(/[^A-Za-z0-9._-]/g, '').slice(0, 64) || String(Date.now());
+  return { url: '', origin: null, key: '', buildId, setup: true };
+}
+
+export function renderSetupHeaders(template) {
+  if (typeof template !== 'string' || !template.includes(PLACEHOLDER)) {
+    throw new BuildError(`scripts/_headers.template has no ${PLACEHOLDER} placeholder.`);
+  }
+  const out = template.replaceAll(' ' + PLACEHOLDER, '');
+  if (out.includes('__SUPABASE')) throw new BuildError('A placeholder was left in the generated headers.');
+  return out;
+}
+
 export async function build({ env = process.env, root = ROOT, log = console.log } = {}) {
-  const cfg = checkEnv(env);
+  const setup = setupModeConfig(env);
+  const cfg = setup || checkEnv(env);
+  if (setup) {
+    log('WARNING: SUPABASE_URL and/or SUPABASE_PUBLISHABLE_KEY are not set. Building in setup mode: the site');
+    log('WARNING: deploys and shows a "setup needed" notice. Add both in Netlify (Site configuration >');
+    log('WARNING: Environment variables), then trigger a new deploy.');
+  }
   const pub = path.join(root, 'public');
   const tpl = path.join(root, 'scripts', '_headers.template');
   if (!existsSync(tpl)) throw new BuildError('scripts/_headers.template is missing; refusing to build without security headers.');
-  const headers = renderHeaders(await readFile(tpl, 'utf8'), cfg.origin);
+  const template = await readFile(tpl, 'utf8');
+  const headers = setup ? renderSetupHeaders(template) : renderHeaders(template, cfg.origin);
   await mkdir(pub, { recursive: true });
   await writeFile(path.join(pub, 'config.js'), renderConfig(cfg));
   log('wrote public/config.js');
